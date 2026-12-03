@@ -19,7 +19,7 @@
                cards: "litcrit-cards-v1", decks: "litcrit-decks-v1", quiz: "litcrit-quiz-v1", last: "litcrit-last-v1",
                fcCards: "litcrit-fc-cards-v2", fcCats: "litcrit-fc-cats-v2", fcMeta: "litcrit-fc-meta-v2",
                essays: "litcrit-essays-v1", mock: "litcrit-mock-v1", mockAttempts: "litcrit-mock-attempts-v1",
-               mockEssays: "litcrit-mock-essays-v1" };
+               mockEssays: "litcrit-mock-essays-v1", gen: "litcrit-gen-v1" };
   var META = "litcrit-sync-v1";          // {uid, dirty}: whose progress this browser holds, and unsaved changes
   var SESSION = "litcrit-auth";          // where the Supabase library keeps the session
   var BASE = window.SITE_BASE || "/";
@@ -74,7 +74,7 @@
   function hasProgress(d) {
     if (!d) return false;
     var streak = d.fcMeta && d.fcMeta.streak;
-    return ["answers", "scored", "scores", "quiz", "essays", "mockAttempts", "fcCards", "fcCats", "cards", "decks"]
+    return ["answers", "scored", "scores", "quiz", "essays", "mockAttempts", "gen", "fcCards", "fcCats", "cards", "decks"]
       .some(function (k) { return n(d[k]) > 0; }) || !!(streak && (streak.n || streak.best));
   }
   function dayLabel(day) {
@@ -94,6 +94,7 @@
     rows.push(["Quick-quiz questions", n(d.quiz) ? pl(n(d.quiz), "question") : "none"]);
     var att = d.mockAttempts || {};
     rows.push(["Timed mock tests", n(att) ? pl(n(att), "attempt") : "none"]);
+    rows.push(["Built practice tests", n(d.gen) ? pl(n(d.gen), "test") : "none"]);
     var c = fcCardsOf(d), box = [0, 0, 0, 0, 0];
     Object.keys(c).forEach(function (id) { var b = (c[id] || [])[0]; if (b >= 0 && b <= 4) box[b]++; });
     var total = n(c) || n(d.cards);

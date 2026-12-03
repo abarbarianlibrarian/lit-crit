@@ -108,7 +108,7 @@ TABLES = {
         "number": "fldwadHhF7fbzuedS", "part": "fldJrtGYQyU2sq55x", "poems": "fldxo5vOdLp63ohVZ",
         "rl_works": "fld8BtUvVz4VEyl6w", "terms": "fldHfOfZ0ImhwX5V7", "authors": "fldXuzM3SSDbXZoPi",
         "works": "fldWpu4MAkgQe8Mvv", "source": "fldFtTKHbwhQJ7SuJ", "status": "fldBEhpYKTv5x9LWJ",
-        "story": "fldiSDnwZg5EUjEG9",
+        "story": "fldiSDnwZg5EUjEG9", "category": "fldhYHZszfolVmuGK", "subcategory": "fldhkLJA7hu0aH16i",
     }),
     "tests": ("tblDASF9lXxJby0kz", {
         "name": "fldkWtaAfrRmC1lpK", "year": "fld1PomM202MScaic", "type": "fldYZkncJfj653B49",
@@ -3560,6 +3560,7 @@ STUDY_KEYS = {"essays", "flashcards", "resources", "study"}
 TEST_KEYS = {"tests", "test"}
 RESOLVER = None
 NAV_MENUS = {}          # filled by build_nav_menus once the data is loaded
+TESTGEN = {}            # filled by testgen_data (quiz_page)
 
 # Contest dates shown on the Study page countdown. Update every school year.
 CONTEST_DATES = [
@@ -3569,6 +3570,22 @@ CONTEST_DATES = [
     ("Region", "2027-04-24"),
     ("State", "2027-05-17"),
 ]
+
+# Test generator (/test/build/, Dec 2026). Update every school year from the reading list and the
+# prize lists (the uil-practice-test skill keeps the same table).
+TEST_LEVELS = ["Invitational A", "Invitational B", "District", "Region", "State"]
+# Keyed prize winners must fall in the level's range: (Pulitzer Fiction, Poetry, Drama, Nobel).
+PRIZE_RANGES = {
+    "Invitational A": ((1918, 1940), (1922, 1942), (1918, 1938), (1901, 2025)),
+    "Invitational B": ((1941, 1967), (1943, 1963), (1939, 1961), (1901, 2025)),
+    "District": ((1968, 1991), (1964, 1983), (1962, 1985), (1901, 2025)),
+    "Region": ((1992, 2012), (1984, 2001), (1987, 2006), (1901, 2025)),
+    "State": ((2013, 2026), (2002, 2026), (2007, 2026), (1901, 2026)),
+}
+# Reading-list works that Invitational A, Invitational B and District may use (the rest are Region
+# and State only). 2026-27: six of the twelve Hawthorne stories.
+EARLY_STORIES = ["The Ambitious Guest", "The Artist of the Beautiful", "The Birthmark", "The Celestial Railroad",
+                 "Dr. Heidegger's Experiment", "Earth's Holocaust"]
 
 CHEVRON = ('<svg class="chev" width="12" height="12" viewBox="0 0 12 12" fill="none" stroke="currentColor" '
            'stroke-width="1.6" aria-hidden="true"><path d="M3 4.5l3 3 3-3"/></svg>')
@@ -3630,7 +3647,8 @@ def build_nav_menus(db):
     NAV_MENUS["test"] = (
         '<div>' + mi("test/", "Test home", "Your scores, mock tests and where you left off")
         + mi("tests/", "Practice tests", f"{len(db['tests'])} released tests, scored out of 100") + '</div>'
-        + '<div>' + mi("test/mock/", "Timed mock test", "A released test in 90 minutes") + '</div>')
+        + '<div>' + mi("test/build/", "Build a practice test", "A new full test for any contest level")
+        + mi("test/mock/", "Timed mock test", "A released test in 90 minutes") + '</div>')
 
 
 def home(db, rel, resolver):
@@ -3786,6 +3804,7 @@ def test_home(db, rel):
         f'<a class="tool" href="{BASE}{href}"><b>{title}</b><span>{sub}</span></a>'
         for href, title, sub in (
             ("tests/", "Practice tests", f"All {n_tests} released tests. Answer at your own pace, then score out of 100"),
+            ("test/build/", "Build a practice test", "A new 100-point test for the level you choose, from released and practice questions"),
             ("test/mock/", "Timed mock test", "A released test under contest conditions: 90 minutes, essay optional")))
     body = f"""<p class="eyebrow">Test</p>
 <h1>Take a test</h1>
@@ -3820,6 +3839,54 @@ def test_home(db, rel):
 """
     write("test/index.html", page("Test", body, "test", "Released UIL Literary Criticism tests and timed mock tests, scored out of 100.",
                                   "test/", extra_head=f'<script src="{BASE}assets/study.js?v={BUILD_ID}" defer></script>'))
+
+
+def testgen_page(db):
+    """/test/build/ (Dec 2026): build a practice test on demand (assets/testgen.js, data from testgen_data)."""
+    today = datetime.date.today().isoformat()
+    upcoming = [i for i, (_, d) in enumerate(CONTEST_DATES) if d >= today]
+    default = min(upcoming[0], len(TEST_LEVELS) - 1) if upcoming else 2
+    levels = "".join(
+        f'<label class="gen-pill"><input type="radio" name="level" value="{i}"{" checked" if i == default else ""}><span>{e(name)}</span></label>'
+        for i, name in enumerate(TEST_LEVELS))
+    mixes = (("uil", "UIL mix", "Like a real test: about half of Part 1 reprinted from released tests, the rest new practice questions, plus about one released poem in Part 3."),
+             ("official", "Official only", "Only released UIL questions. Part 2 comes from one released test, so it covers an earlier year’s reading list."),
+             ("practice", "Practice only", "Only questions written for this site, so none you’ve seen on a released test."))
+    mix_html = "".join(
+        f'<label class="gen-mix"><input type="radio" name="mix" value="{v}"{" checked" if v == "uil" else ""}><span><b>{t}</b><small>{d}</small></span></label>'
+        for v, t, d in mixes)
+    ranges = "".join(
+        f"<tr><th scope=row>{e(lv)}</th>" + "".join(f"<td>{lo}–{hi}</td>" for lo, hi in PRIZE_RANGES[lv][:3]) + "</tr>"
+        for lv in TEST_LEVELS)
+    early = ", ".join(f"“{e(t)}”" for t in EARLY_STORIES)
+    rl = current_list(db)
+    season = rl["year"].replace("-", "–") if rl else ""
+    body = f"""<p class="eyebrow">Test</p>
+<div class="testgen" data-testgen data-bank="{BASE}assets/data/qbank.json?v={BUILD_ID}" data-meta="{BASE}assets/data/testgen.json?v={BUILD_ID}">
+<div data-gen-builder>
+<h1>Build a practice test</h1>
+<p class="lede">A new full test every time: 65 questions and 100 points, laid out like a UIL test for the level you choose.</p>
+<p class="gen-missing" data-gen-missing hidden>That test isn’t saved in this browser. Tests you build are kept in the browser you built them in, and in your account if you’re signed in.</p>
+<form class="gen-form">
+  <fieldset><legend>Contest level</legend><div class="gen-pills">{levels}</div></fieldset>
+  <fieldset><legend>Questions from</legend><div class="gen-mixes">{mix_html}</div></fieldset>
+  <button type="submit" class="btn btn-study" data-gen-go disabled>Build my test</button>
+  <p class="muted" data-gen-status>Loading the question bank…</p>
+</form>
+<section class="block gen-list" data-gen-list hidden><h2>Your tests</h2><ul class="plain"></ul></section>
+<details class="gen-how"><summary>How a test is put together</summary>
+<p><b>Part 1</b> (30 questions, 1 point each): 16 literary terms, 6 literary history, 4 prizes and 4 authors and works. In the UIL mix, released questions are reprinted at about UIL’s rate (20 at Invitational, 15 at District and Region, 12 at State), mostly from the same level or lower. A prize question’s winner is always in the level’s prize years:</p>
+<table class="rp gen-ranges"><thead><tr><th>Level</th><th>Pulitzer Fiction</th><th>Pulitzer Poetry</th><th>Pulitzer Drama</th></tr></thead><tbody>{ranges}</tbody></table>
+<p><b>Part 2</b> (20 questions, 2 points each) covers this year’s reading list ({e(season)}): 6 on the short stories (one per story), 6 on the play, and 8 on one or two printed poems by the poet. Invitational and District tests use only {early}.</p>
+<p><b>Part 3</b> (15 questions, 2 points each) has three unseen poems (four at State), mostly on devices, sound, form and meter, with at most two interpretation questions (“Official only” prints released poems with their questions as they were). This year’s poet isn’t in Part 3.</p>
+<p>No two questions on a test have the same correct answer, and the answers are spread across A to E. Released questions appear exactly as they were printed.</p>
+</details>
+</div>
+<div data-gen-test hidden></div>
+</div>
+"""
+    write("test/build/index.html", page("Build a practice test", body, "test", "Build a full UIL Literary Criticism practice test for any contest level.",
+                                        "test/build/", extra_head=f'<script src="{BASE}assets/testgen.js?v={BUILD_ID}" defer></script>'))
 
 
 def period_core(name):
@@ -4051,8 +4118,104 @@ def quiz_bank(db, rel):
     return bank
 
 
+def level_of(test_type):
+    """'District 1' -> 2 (an index into TEST_LEVELS), or -1."""
+    for i, name in enumerate(TEST_LEVELS):
+        if (test_type or "").startswith(name):
+            return i
+    return -1
+
+
+def story_key(text):
+    return re.sub(r"[^a-z0-9]+", " ", unicodedata.normalize("NFKD", text or "").lower()).strip()
+
+
+def testgen_data(db, rel, bank):
+    """assets/data/testgen.json: what the test generator (assets/testgen.js) needs beyond qbank.json.
+    For each question in the quick-quiz bank, by its "i":
+      [category, subcategory index, prize levels, group, story, early]
+    category: Part 1's T terms, H history, P prizes, A authors and works, M myth/Bible/legend ("" otherwise);
+    prize levels: for a Part 1 prize question, a bit for each level (TEST_LEVELS order) whose PRIZE_RANGES
+      hold a Nobel or Pulitzer won by the keyed author or work (0 = fits none, so never used);
+    group: Part 2's N (novel / short stories), Y (play), B (poet), for released and practice questions;
+    story: the practice question's story (Hawthorne), poem record (poet) or scene (play);
+    early: 1 if Invitational and District tests may use it (EARLY_STORIES), else 0."""
+    prize_ix = {"Pulitzer Prize for Fiction": 0, "Pulitzer Prize for Poetry": 1, "Pulitzer Prize for Drama": 2,
+                "Nobel Prize for Literature": 3}
+    wins = defaultdict(list)   # "a:<id>" / "w:<id>" -> [(kind, year)]
+    for pz in db["prizes"].values():
+        kind = prize_ix.get(pz["type"] if isinstance(pz["type"], str) else "")
+        year = int(re.sub(r"\D", "", str(pz["year"]))[:4] or 0) if pz["year"] else 0
+        if kind is None or not year:
+            continue
+        for a in pz["authors"]:
+            wins["a:" + a].append((kind, year))
+        for w in pz["works"]:
+            wins["w:" + w].append((kind, year))
+
+    def prize_mask(x):
+        mask = 0
+        for key in x.get("ak", []):
+            for kind, year in wins.get(key, []):
+                for i, lv in enumerate(TEST_LEVELS):
+                    lo, hi = PRIZE_RANGES[lv][kind]
+                    if lo <= year <= hi:
+                        mask |= 1 << i
+        return mask
+
+    cats = {"Literary Terms": "T", "Literary History": "H", "Prizes & Awards": "P", "Authors & Works": "A",
+            "Mythology, Bible & Legend": "M"}
+    rl = current_list(db)
+    poet = set(rl["poet"]) if rl else set()
+    play = set(rl["play"]) if rl else set()
+    novel = set(rl["novel"]) if rl else set()
+    play_auth = {a for w in play for a in rel[("works", w)].get("authors", [])}
+    novel_auth = {a for w in novel for a in rel[("works", w)].get("authors", [])}
+    early = {story_key(t) for t in EARLY_STORIES}
+    subs, sub_ix = [], {}
+    by_id = {}
+    for src in ("questions", "practice"):
+        by_id.update(db[src])
+    meta = {}
+    for x in bank["q"]:
+        q = by_id.get(x["i"])
+        if not q:
+            continue
+        cat = cats.get(q.get("category") or "", "") if x["p"] == 1 else ""
+        sub = (q.get("subcategory") or "").strip()
+        if sub and sub not in sub_ix:
+            sub_ix[sub] = len(subs)
+            subs.append(sub)
+        group = story = ""
+        ok_early = 1
+        if x["p"] == 2:
+            if not x.get("pr"):
+                group = {"Novel": "N", "Play": "Y", "Poetry": "B"}.get(part2_section(db, rel, q), "")
+            else:
+                st = re.sub(r"\s+", " ", q.get("story") or "").strip()
+                authors = set(q["authors"])
+                poem_auth = {a for pid in q["poems"] for a in rel[("poems", pid)].get("authors", [])}
+                if authors & poet or poem_auth & poet:
+                    group, story = "B", (q["poems"][0] if q["poems"] else story_key(st))
+                elif authors & play_auth or set(q["works"] + q["rl_works"]) & play or re.match(r"(act |lost in yonkers|background)", st, re.I):
+                    group, story = "Y", story_key(st)
+                elif authors & novel_auth or st:
+                    group, story = "N", story_key(st)
+                    ok_early = 1 if story in early else 0
+                if group == "B" and not q["poems"]:
+                    group = ""   # a poet question with no poem to print can't go in a poem set
+        meta[x["i"]] = [cat, sub_ix.get(sub, -1), prize_mask(x) if cat == "P" else 0, group, story, ok_early]
+    test_levels = [level_of(t["type"]) for t in sorted(db["tests"].values(), key=test_sort)]
+    data = {"levels": TEST_LEVELS, "season": rl["year"].replace("-", "–") if rl else "", "tl": test_levels,
+            "subs": subs, "m": meta, "poet": sorted(poet), "early": EARLY_STORIES}
+    (OUT / "assets" / "data" / "testgen.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    return data
+
+
 def quiz_page(db, rel):
     bank = quiz_bank(db, rel)
+    global TESTGEN
+    TESTGEN = testgen_data(db, rel, bank)
     npr = sum(1 for x in bank["q"] if x.get("pr"))
     lists = sorted(db["reading-lists"].values(), key=lambda r: r["year"], reverse=True)
     sets = sorted((g for g in db["tags"].values() if g["id"] in bank["sets"]), key=lambda g: sort_key(g["title"]))
@@ -4396,6 +4559,7 @@ def main():
     study_page(db, rel)
     test_home(db, rel)
     quiz_page(db, rel)
+    testgen_page(db)
     mock_page(db, rel)
     search_page()
     account_page()
