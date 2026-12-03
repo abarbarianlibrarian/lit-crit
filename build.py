@@ -116,6 +116,7 @@ TABLES = {
     }),
     "essays": ("tbloXypOYQ086Pf5o", {
         "name": "fld98QHXSPFVXQVao", "prompt": "fldWhCvgV8NURzqKA", "poems": "fld51bwq2H8BR2STU",
+        "judges": "fldloTfqA4Ve6TzQl",   # Judges' Notes (Dec 3, 2026): the scoring guide's Critical Notes, as text
     }),
     # Examples of terms (titles, lines, phrases, words, excerpts): shown with the term of the day
     # and on term pages.
@@ -4131,6 +4132,27 @@ def quiz_bank(db, rel):
     return bank
 
 
+def parse_judges_notes(text):
+    """The Judges' Notes field -> {title, intro, concepts, notes}, or None. Format (see the field's description):
+    "Critical Notes on <title>", the "Literary concepts that MIGHT ..." sentence, the concepts one per line
+    starting "- ", then the discussion paragraphs; blocks separated by blank lines."""
+    blocks = [b.strip() for b in re.split(r"\n\s*\n", (text or "").replace("\r", "")) if b.strip()]
+    if not blocks:
+        return None
+    out = {"title": "", "intro": "", "concepts": [], "notes": []}
+    if blocks[0].lower().startswith("critical notes on"):
+        out["title"] = re.sub(r"\s+", " ", blocks.pop(0)[len("critical notes on"):]).strip()
+    for b in blocks:
+        lines = [l.strip() for l in b.split("\n") if l.strip()]
+        if all(l.startswith("- ") for l in lines):
+            out["concepts"] += [l[2:].strip() for l in lines]
+        elif not out["intro"] and not out["concepts"] and not out["notes"] and re.search(r"\bMIGHT\b|include:?$", b):
+            out["intro"] = re.sub(r"\s+", " ", b)
+        else:
+            out["notes"].append(re.sub(r"\s+", " ", b))
+    return out if out["notes"] or out["concepts"] else None
+
+
 def level_of(test_type):
     """'District 1' -> 2 (an index into TEST_LEVELS), or -1."""
     for i, name in enumerate(TEST_LEVELS):
@@ -4221,8 +4243,8 @@ def testgen_data(db, rel, bank):
     test_levels = [level_of(t["type"]) for t in sorted(db["tests"].values(), key=test_sort)]
     # Released essay prompts, for "Include a released essay prompt": [id, title, url, level, year, prompt HTML,
     # texts HTML (each poem or passage the prompt prints), poem record IDs, judges' notes or None].
-    # Judges' notes come from scoring-guides/essay-notes.json (extract_notes.py reads the released scoring
-    # guides), by the test's slug: {title, intro, concepts, notes}.
+    # Judges' notes come from the Essay Prompts field Judges' Notes (parse_judges_notes); while that is empty,
+    # from scoring-guides/essay-notes.json (extract_notes.py, from the released scoring guides), by the test's slug.
     nfile = Path(__file__).parent / "scoring-guides" / "essay-notes.json"
     guide_notes = json.loads(nfile.read_text(encoding="utf-8")) if nfile.exists() else {}
     essays = []
@@ -4237,7 +4259,7 @@ def testgen_data(db, rel, bank):
             by = ", ".join(e(db["authors"][a]["title"]) for a in rel[("poems", pid)].get("authors", []) if a in db["authors"])
             texts += (f'<div class="passage"><p class="passage-label">Text</p><h3 class="passage-title"><a href="{pm["url"]}">{e(pm["title"])}</a></h3>'
                       + (f'<p class="passage-by">by {by}</p>' if by else "") + poem_html(pm) + "</div>")
-        gn = guide_notes.get(test["slug"]) if test else None
+        gn = parse_judges_notes(x.get("judges") or "") or (guide_notes.get(test["slug"]) if test else None)
         if gn and gn.get("notes"):
             gn = dict(gn)
             if len(gn["title"].split()) < 2:   # a guide whose heading didn't come through whole
