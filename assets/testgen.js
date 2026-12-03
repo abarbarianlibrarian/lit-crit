@@ -30,7 +30,9 @@
  * Printing (Katy, Dec 3, 2026): "Print test" lays the test out like a released UIL test (cover, Part 1 in two
  *   columns, Part 2 with the reading list, "Items x-y refer to" poem blocks, Part 3, the tie-breaking essay
  *   page), following the practice-test PDF builder (claude/practice-test-tools/build.py, measured from the
- *   released 2021 District test). "Print answer key" prints the key page on its own. Both use the browser's
+ *   released 2021 District test). "Print answer key" prints the key page on its own, followed (when the test
+ *   has an essay) by the judges' notes for that prompt, in the released scoring guides' layout (Katy, Dec 3,
+ *   2026). The notes come from scoring-guides/essay-notes.json; on screen they sit folded under the essay box. Both use the browser's
  *   print dialog (print or save as PDF); the running header and page numbers need a browser that supports
  *   @page margin boxes (Chrome and Edge 131+); elsewhere they're left off.
  *
@@ -420,7 +422,7 @@
         (missing ? "<li>" + missing + " question" + (missing === 1 ? " has" : "s have") + " since been taken off the site, so " + (missing === 1 ? "it’s" : "they’re") + " left out.</li>" : "") + "</ul>" : "") +
       '<p class="gen-back"><a href="./">← Build another test</a><span class="gen-print">' +
       '<button type="button" class="fc-btn small" data-print="test">Print test</button>' +
-      '<button type="button" class="fc-btn small" data-print="key">Print answer key</button></span></p>' +
+      '<button type="button" class="fc-btn small" data-print="key">' + (t.essay && essayOf(t.essay) && essayOf(t.essay)[8] ? "Print key and essay notes" : "Print answer key") + "</button></span></p>" +
       '<div class="quiz" data-key="gen:' + esc(t.id) + '"><div class="scorebar" data-scorebar data-test="1" hidden>' +
       '<div class="sb-main"><span class="sb-label">Score</span> <strong data-sb-score>0</strong><span class="sb-of"> / ' + c.pts + "</span></div>" +
       '<div class="sb-stats"><span data-sb-answered>0 of ' + c.n + ' answered</span><span data-sb-acc></span></div>' +
@@ -474,7 +476,8 @@
       '<div class="ess-editor" data-essay-editor role="textbox" aria-multiline="true" aria-label="Your essay" spellcheck="true" data-placeholder="Start writing your essay here…"></div></div>' +
       '<div class="ess-foot"><span class="ess-status" data-essay-status aria-live="polite"></span>' +
       '<span class="ess-actions"><button type="button" class="fc-btn small" data-essay-copy>Copy text</button><button type="button" class="fc-link warn" data-essay-clear>Delete essay</button></span></div>' +
-      "</section></section>";
+      "</section>" + (x[8] ? '<details class="gen-notes-box"><summary>Show the judges’ notes</summary><p class="muted">UIL’s notes for judges on this prompt. Write your essay first.</p>' +
+        notesHtml(x) + "</details>" : "") + "</section>";
   }
   // ---------------------------------------------------------------- printing, in the released tests' format
   function poss(name) { return name ? name + (/s$/.test(name) ? "’" : "’s") : "the following"; }
@@ -511,6 +514,8 @@
         '<div class="pt-keygrid">' + col(1, 30) + col(31, rows.length) + '<div class="pt-keynotes"><p><b>Please</b> note that the objective scores should not be altered to reflect the breaking of any ties. <i>Simply adjust ranking.</i></p>' +
         "<p>The thirty items in Part 1 are worth one point each.</p><p>The twenty items in Part 2 are worth two points each.</p><p>The fifteen items in Part 3 are worth two points each.</p>" +
         "<p>Built " + dateLabel(t.made) + " on the Lit Crit App study site (" + esc(srcLabel(t)) + "). Not an official UIL key.</p></div></div></section>";
+      var ek = t.essay && essayOf(t.essay);
+      if (ek && ek[8]) html += '<section class="pt-notes pt-newpage">' + notesHtml(ek) + "</section>";
       return html;
     }
     // Cover
@@ -561,6 +566,26 @@
         '<div class="pt-prompt">' + ex[5] + "</div>" + ex[6].replace(/<p class="passage-label">Text<\/p>/g, "") + "</section>";
     }
     return html;
+  }
+  // The judges' notes for a released essay prompt, as UIL prints them in the scoring guide.
+  function notesHtml(x) {
+    var n = x[8];
+    return '<h2 class="pt-nh">Part 4: Tie-Breaking Essay</h2>' +
+      "<p>These notes are not intended to be understood as a key for the Tie-Breaking Essay prompt; rather, they should serve " +
+      "the judge(s) as a presentation of critical ideas that might appear in an essay responding to the prompt.</p>" +
+      "<p>Criteria for judging the Tie-Breaking Essay SHOULD include</p><ul class=\"pt-crit\">" +
+      ["the degree to which the instructions have been followed,", "the quality of the critical insight offered in response to the selection,",
+       "the overall effectiveness of the written discussion, and", "the grammatical correctness of the essay."].map(function (c) { return "<li>" + c + "</li>"; }).join("") +
+      "</ul><p>Note well that the quality of the contestant’s critical insight is more important than the contestant’s prose style. " +
+      "In short, the Literary Criticism contest is one that promotes the critical analysis of literature. The quality of the " +
+      "writing, which should never go unappreciated, does not trump evidence of critical analysis.</p><hr>" +
+      '<p class="pt-cn">Critical Notes on ' + esc(n.title) + "</p>" + (n.intro ? "<p>" + esc(n.intro) + "</p>" : "") +
+      (n.concepts.length ? '<ul class="pt-concepts">' + n.concepts.map(function (c, i) {
+        var last = i === n.concepts.length - 1;
+        return "<li>" + esc(c) + (n.concepts.length > 1 ? (last ? "." : i === n.concepts.length - 2 ? ", and" : ",") : "") + "</li>";
+      }).join("") + "</ul>" : "") +
+      n.notes.map(function (p) { return "<p>" + esc(p) + "</p>"; }).join("") +
+      '<p class="pt-src">From UIL’s released scoring guide for the ' + esc(x[1].replace(/\s*essay( prompt)?$/i, "")) + " test.</p>";
   }
   function printTest(t, mode) {
     var old = document.querySelector(".pt-doc");

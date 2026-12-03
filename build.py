@@ -4220,7 +4220,11 @@ def testgen_data(db, rel, bank):
         meta[x["i"]] = [cat, sub_ix.get(sub, -1), prize_mask(x) if cat == "P" else 0, group, story, ok_early]
     test_levels = [level_of(t["type"]) for t in sorted(db["tests"].values(), key=test_sort)]
     # Released essay prompts, for "Include a released essay prompt": [id, title, url, level, year, prompt HTML,
-    # texts HTML (each poem or passage the prompt prints), poem record IDs].
+    # texts HTML (each poem or passage the prompt prints), poem record IDs, judges' notes or None].
+    # Judges' notes come from scoring-guides/essay-notes.json (extract_notes.py reads the released scoring
+    # guides), by the test's slug: {title, intro, concepts, notes}.
+    nfile = Path(__file__).parent / "scoring-guides" / "essay-notes.json"
+    guide_notes = json.loads(nfile.read_text(encoding="utf-8")) if nfile.exists() else {}
     essays = []
     for x in sorted(db["essays"].values(), key=lambda x: x["title"]):
         test = essay_test(db, x)
@@ -4233,8 +4237,15 @@ def testgen_data(db, rel, bank):
             by = ", ".join(e(db["authors"][a]["title"]) for a in rel[("poems", pid)].get("authors", []) if a in db["authors"])
             texts += (f'<div class="passage"><p class="passage-label">Text</p><h3 class="passage-title"><a href="{pm["url"]}">{e(pm["title"])}</a></h3>'
                       + (f'<p class="passage-by">by {by}</p>' if by else "") + poem_html(pm) + "</div>")
+        gn = guide_notes.get(test["slug"]) if test else None
+        if gn and gn.get("notes"):
+            gn = dict(gn)
+            if len(gn["title"].split()) < 2:   # a guide whose heading didn't come through whole
+                gn["title"] = " and ".join(f'“{db["poems"][pid]["title"]}”' for pid in poems)
+        else:
+            gn = None
         essays.append([x["id"], x["title"], x["url"], level_of(test["type"]) if test else -1,
-                       int(years_of(test["year"] if test else "", x["title"]) or 0), multiline(x["prompt"]), texts, poems])
+                       int(years_of(test["year"] if test else "", x["title"]) or 0), multiline(x["prompt"]), texts, poems, gn])
     data = {"levels": TEST_LEVELS, "season": rl["year"].replace("-", "–") if rl else "", "tl": test_levels,
             "subs": subs, "m": meta, "poet": sorted(poet), "early": EARLY_STORIES, "essays": essays,
             # this year's reading list, for the printed Part 2 heading: [label, title HTML, author]
