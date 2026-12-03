@@ -3879,6 +3879,7 @@ def testgen_page(db):
   <fieldset><legend>Part 1 questions</legend><div class="gen-mixes">{mix_html("p1")}</div></fieldset>
   <fieldset><legend>Part 2 questions</legend><p class="gen-fixed">Always on this year’s reading list ({e(season)}), so these are practice questions written for this site.</p></fieldset>
   <fieldset><legend>Part 3 questions</legend><div class="gen-mixes">{mix_html("p3")}</div></fieldset>
+  <fieldset><legend>Essay</legend><label class="gen-check"><input type="checkbox" name="essay" value="1"><span><b>Include a released essay prompt</b><small>The tie-breaking essay from a released test at this level, with its poem, and a box to write your essay in. It isn’t scored.</small></span></label></fieldset>
   <button type="submit" class="btn btn-study" data-gen-go disabled>Build my test</button>
   <p class="muted" data-gen-status>Loading the question bank…</p>
 </form>
@@ -3890,13 +3891,15 @@ def testgen_page(db):
 <p><b>Part 2</b> (20 questions, 2 points each) covers this year’s reading list ({e(season)}): 6 on the short stories (one per story), 6 on the play, and 8 on one or two printed poems by the poet. Invitational and District tests use only {early}.</p>
 <p><b>Part 3</b> (15 questions, 2 points each) has three unseen poems (four at State), mostly on devices, sound, form and meter, with at most two interpretation questions (“Official only” prints released poems with their questions as they were). This year’s poet isn’t in Part 3.</p>
 <p>No two questions on a test have the same correct answer, and the answers are spread across A to E. Released questions appear exactly as they were printed.</p>
+<p><b>Essay</b> (optional): a released tie-breaking essay prompt from the same level, with its text. Your essay is saved with the test.</p>
 </details>
 </div>
 <div data-gen-test hidden></div>
 </div>
 """
     write("test/build/index.html", page("Build a practice test", body, "test", "Build a full UIL Literary Criticism practice test for any contest level.",
-                                        "test/build/", extra_head=f'<script src="{BASE}assets/testgen.js?v={BUILD_ID}" defer></script>'))
+                                        "test/build/", extra_head=f'<script src="{BASE}assets/essay.js?v={BUILD_ID}" defer></script>'
+                                                                  f'<script src="{BASE}assets/testgen.js?v={BUILD_ID}" defer></script>'))
 
 
 def period_core(name):
@@ -4216,8 +4219,24 @@ def testgen_data(db, rel, bank):
                     group = ""   # a poet question with no poem to print can't go in a poem set
         meta[x["i"]] = [cat, sub_ix.get(sub, -1), prize_mask(x) if cat == "P" else 0, group, story, ok_early]
     test_levels = [level_of(t["type"]) for t in sorted(db["tests"].values(), key=test_sort)]
+    # Released essay prompts, for "Include a released essay prompt": [id, title, url, level, year, prompt HTML,
+    # texts HTML (each poem or passage the prompt prints), poem record IDs].
+    essays = []
+    for x in sorted(db["essays"].values(), key=lambda x: x["title"]):
+        test = essay_test(db, x)
+        poems = [pid for pid in x["poems"] if pid in db["poems"] and db["poems"][pid]["text"]]
+        if not x["prompt"].strip() or not poems:
+            continue
+        texts = ""
+        for pid in poems:
+            pm = db["poems"][pid]
+            by = ", ".join(e(db["authors"][a]["title"]) for a in rel[("poems", pid)].get("authors", []) if a in db["authors"])
+            texts += (f'<div class="passage"><p class="passage-label">Text</p><h3 class="passage-title"><a href="{pm["url"]}">{e(pm["title"])}</a></h3>'
+                      + (f'<p class="passage-by">by {by}</p>' if by else "") + poem_html(pm) + "</div>")
+        essays.append([x["id"], x["title"], x["url"], level_of(test["type"]) if test else -1,
+                       int(years_of(test["year"] if test else "", x["title"]) or 0), multiline(x["prompt"]), texts, poems])
     data = {"levels": TEST_LEVELS, "season": rl["year"].replace("-", "–") if rl else "", "tl": test_levels,
-            "subs": subs, "m": meta, "poet": sorted(poet), "early": EARLY_STORIES}
+            "subs": subs, "m": meta, "poet": sorted(poet), "early": EARLY_STORIES, "essays": essays}
     (OUT / "assets" / "data" / "testgen.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     return data
 

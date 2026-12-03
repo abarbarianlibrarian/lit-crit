@@ -22,7 +22,12 @@
  *   questions; Part 3 prints released poems with their questions as they were) or Practice only (approved
  *   practice questions). Part 2 is always this year's reading list, so always approved practice questions.
  *
- * Storage: litcrit-gen-v1 { "<test id>": {id, lv, src: {1: source, 3: source}, made, items: [[question id, section, passage id]],
+ *   Essay (optional, Katy, Dec 3, 2026): a released tie-breaking essay prompt from the same level (any level if
+ *   none), from an earlier season, with its text and an essay box. Not scored. The essay is saved per test in
+ *   litcrit-gen-essays-v1 (essay.js, synced by auth.js), so it never replaces the student's essay on the
+ *   prompt's own page.
+ *
+ * Storage: litcrit-gen-v1 { "<test id>": {id, lv, src: {1: source, 3: source}, essay: prompt id, made, items: [[question id, section, passage id]],
  *   notes: [..], ans: {question id: letter}, scored: 0|1, res: {score, total, right, graded}, when} },
  * synced to the student's account by auth.js. Answering and scoring are quiz.js's (window.litcritInitQuiz),
  * with this test's own store, so generated tests never touch the released tests' answers or scores.
@@ -30,7 +35,7 @@
 (window.litcritReady || Promise.resolve()).then(function () {
   var root = document.querySelector("[data-testgen]");
   if (!root) return;
-  var KEY = "litcrit-gen-v1";
+  var KEY = "litcrit-gen-v1", ESSAYS = "litcrit-gen-essays-v1";
   var MIXES = { uil: "UIL mix", official: "Official only", practice: "Practice only" };
   // Tests built before Dec 3, 2026 (late afternoon) had one source for the whole test ("mix").
   function srcOf(t) { return t.src || { 1: t.mix, 3: t.mix }; }
@@ -333,7 +338,22 @@
     }
   }
 
-  function build(lv, src) {
+  // A released essay prompt from this level (any level if none), not from this season, whose text isn't on
+  // this year's reading list (Part 2's poems) or printed elsewhere on this test.
+  function pickEssay(lv, items) {
+    var taken = {};
+    bank.q.forEach(function (q) { if (q.p === 2 && q.pr && m(q)[3] === "B") taken[m(q)[4]] = 1; });
+    items.forEach(function (it) { (it.q.po || []).forEach(function (p) { taken[p] = 1; }); });
+    var spring = springYear(), ok = meta.essays.filter(function (x) {
+      return x[4] < spring && !(x[7] || []).some(function (p) { return taken[p]; });
+    });
+    var same = ok.filter(function (x) { return x[3] === lv; });
+    var x = shuffle(same.length ? same : ok)[0];
+    return x ? x[0] : "";
+  }
+  function essayOf(id) { for (var i = 0; i < meta.essays.length; i++) if (meta.essays[i][0] === id) return meta.essays[i]; return null; }
+
+  function build(lv, src, withEssay) {
     bank.q.forEach(function (q) { q._picked = false; });
     var ctx = new Ctx(), notes = [];
     // Part 2 is chosen first: it has the fewest questions to choose from, so Parts 1 and 3 avoid its
@@ -342,7 +362,7 @@
     var items = p1.concat(p2, p3);
     fixRuns(items);
     var id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-    return { id: id, lv: lv, src: src, made: Date.now(), notes: notes, ans: {}, scored: 0,
+    return { id: id, lv: lv, src: src, essay: withEssay ? pickEssay(lv, items) : "", made: Date.now(), notes: notes, ans: {}, scored: 0,
              items: items.map(function (it) { return [it.q.i, it.sec, it.pa]; }) };
   }
 
@@ -388,7 +408,7 @@
     var c = counts(t);
     var html = '<p class="eyebrow">Test</p><h1>' + esc(title(t)) + "</h1>" +
       '<p class="lede">Built ' + dateLabel(t.made) + " · " + srcLabel(t) + " · " + c.n + " questions · " + c.pts +
-      " points. Choose an answer for each one, then press “Score test” in the score bar.</p>" +
+      " points" + (t.essay ? ", plus an essay" : "") + ". Choose an answer for each one, then press “Score test” in the score bar.</p>" +
       (t.notes.length || missing ? '<ul class="gen-notes">' + t.notes.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") +
         (missing ? "<li>" + missing + " question" + (missing === 1 ? " has" : "s have") + " since been taken off the site, so " + (missing === 1 ? "it’s" : "they’re") + " left out.</li>" : "") + "</ul>" : "") +
       '<p class="gen-back"><a href="./">← Build another test</a></p>' +
@@ -415,15 +435,37 @@
     });
     if (open) html += "</ol>";
     html += "</div>";
+    var ex = t.essay && essayOf(t.essay);
+    if (ex) html += essayHtml(t, ex);
     $("[data-gen-builder]").hidden = true;
     var box = $("[data-gen-test]");
     box.innerHTML = html;
     box.hidden = false;
     var quiz = box.querySelector(".quiz");
     quiz.litcritStore = storeFor(t.id);
+    var ed = box.querySelector("[data-essay]");
+    if (ed && window.litcritEssaySetup) window.litcritEssaySetup(ed);
     whenQuiz(function () { window.litcritInitQuiz(quiz); });
     document.title = title(t) + " · " + document.title.split(" · ").pop();
     window.scrollTo(0, 0);
+  }
+  // Part 4: the released prompt, its text, and the essay box (assets/essay.js), as on a timed mock test.
+  function essayHtml(t, x) {
+    var tools = [["bold", "Bold", "Ctrl+B", "<b>B</b>"], ["italic", "Italic", "Ctrl+I", "<i>I</i>"], ["underline", "Underline", "Ctrl+U", "<u>U</u>"]]
+      .map(function (b) { return '<button type="button" class="ess-tool" data-cmd="' + b[0] + '" aria-pressed="false" title="' + b[1] + " (" + b[2] + ')">' + b[3] + "</button>"; }).join("");
+    var base = window.SITE_BASE || "/";
+    return '<section class="mock-essay gen-essay" id="gen-essay"><h2 class="letter">Part 4: Essay <span class="count">tie-breaker, not scored</span></h2>' +
+      '<p class="qmeta">From the <a href="' + esc(x[2]) + '">' + esc(x[1].replace(/\s*essay( prompt)?$/i, "")) + "</a> test</p>" +
+      '<blockquote class="essay-prompt">' + x[5] + "</blockquote>" + x[6] +
+      '<section class="essay-write" data-essay="' + esc(t.id) + '" data-essay-lazy data-essay-store="' + ESSAYS + '" data-title="' + esc(title(t) + " essay") + '">' +
+      "<h2>Your essay</h2>" +
+      '<p class="ess-guest muted" data-essay-guest hidden><a href="' + base + "account/?next=" + encodeURIComponent(location.pathname + location.search + "#gen-essay") +
+      '">Sign in</a> to save your essays to your account and see them on any device. Without signing in, this essay stays in this browser only.</p>' +
+      '<div class="ess-box"><div class="ess-bar" role="toolbar" aria-label="Formatting">' + tools + '<span class="ess-words" data-essay-words aria-live="off"></span></div>' +
+      '<div class="ess-editor" data-essay-editor role="textbox" aria-multiline="true" aria-label="Your essay" spellcheck="true" data-placeholder="Start writing your essay here…"></div></div>' +
+      '<div class="ess-foot"><span class="ess-status" data-essay-status aria-live="polite"></span>' +
+      '<span class="ess-actions"><button type="button" class="fc-btn small" data-essay-copy>Copy text</button><button type="button" class="fc-link warn" data-essay-clear>Delete essay</button></span></div>' +
+      "</section></section>";
   }
   function whenQuiz(cb) {
     if (window.litcritInitQuiz) cb();
@@ -454,7 +496,7 @@
     box.querySelector("ul").innerHTML = tests.map(function (t) {
       var c = counts(t), answered = Object.keys(t.ans || {}).length;
       var status = t.scored && t.res ? "Scored " + t.res.score + " / " + t.res.total : answered ? answered + " of " + c.n + " answered" : "Not started";
-      return '<li><a href="?t=' + esc(t.id) + '"><b>' + esc(title(t)) + "</b><span>" + dateLabel(t.made) + " · " + srcLabel(t) + " · " + status +
+      return '<li><a href="?t=' + esc(t.id) + '"><b>' + esc(title(t)) + "</b><span>" + dateLabel(t.made) + " · " + srcLabel(t) + (t.essay ? " · with essay" : "") + " · " + status +
         '</span></a><button type="button" class="gen-del" data-del="' + esc(t.id) + '">Delete</button></li>';
     }).join("");
   }
@@ -474,7 +516,7 @@
     ev.preventDefault();
     var f = ev.target, lv = +f.querySelector("[name=level]:checked").value;
     var src = { 1: f.querySelector("[name=p1]:checked").value, 3: f.querySelector("[name=p3]:checked").value };
-    var t = build(lv, src), all = load();
+    var t = build(lv, src, !!f.querySelector("[name=essay]:checked")), all = load();
     all[t.id] = t;
     save(all);
     history.pushState(null, "", "?t=" + t.id);
@@ -483,7 +525,9 @@
   root.addEventListener("click", function (ev) {
     var del = ev.target.closest("[data-del]");
     if (del && confirm("Delete this test and your answers to it?")) {
-      var all = load(); delete all[del.getAttribute("data-del")]; save(all); showList();
+      var id = del.getAttribute("data-del"), all = load(); delete all[id]; save(all);
+      try { var es = JSON.parse(localStorage.getItem(ESSAYS)) || {}; if (es[id]) { delete es[id]; localStorage.setItem(ESSAYS, JSON.stringify(es)); } } catch (e) {}
+      showList();
     }
   });
   window.addEventListener("popstate", route);
