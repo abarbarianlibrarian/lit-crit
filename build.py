@@ -4236,7 +4236,11 @@ def testgen_data(db, rel, bank):
         essays.append([x["id"], x["title"], x["url"], level_of(test["type"]) if test else -1,
                        int(years_of(test["year"] if test else "", x["title"]) or 0), multiline(x["prompt"]), texts, poems])
     data = {"levels": TEST_LEVELS, "season": rl["year"].replace("-", "–") if rl else "", "tl": test_levels,
-            "subs": subs, "m": meta, "poet": sorted(poet), "early": EARLY_STORIES, "essays": essays}
+            "subs": subs, "m": meta, "poet": sorted(poet), "early": EARLY_STORIES, "essays": essays,
+            # this year's reading list, for the printed Part 2 heading: [label, title HTML, author]
+            "rl": [[label, work_title_html(r) if kind == "works" else e(r["title"]),
+                    ", ".join(db["authors"][a]["title"] for a in rel[("works", r["id"])].get("authors", []) if a in db["authors"])
+                    if kind == "works" else ""] for label, r, kind in (list_parts(db, rl) if rl else [])]}
     (OUT / "assets" / "data" / "testgen.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     return data
 

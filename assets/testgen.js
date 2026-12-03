@@ -27,6 +27,13 @@
  *   litcrit-gen-essays-v1 (essay.js, synced by auth.js), so it never replaces the student's essay on the
  *   prompt's own page.
  *
+ * Printing (Katy, Dec 3, 2026): "Print test" lays the test out like a released UIL test (cover, Part 1 in two
+ *   columns, Part 2 with the reading list, "Items x-y refer to" poem blocks, Part 3, the tie-breaking essay
+ *   page), following the practice-test PDF builder (claude/practice-test-tools/build.py, measured from the
+ *   released 2021 District test). "Print answer key" prints the key page on its own. Both use the browser's
+ *   print dialog (print or save as PDF); the running header and page numbers need a browser that supports
+ *   @page margin boxes (Chrome and Edge 131+); elsewhere they're left off.
+ *
  * Storage: litcrit-gen-v1 { "<test id>": {id, lv, src: {1: source, 3: source}, essay: prompt id, made, items: [[question id, section, passage id]],
  *   notes: [..], ans: {question id: letter}, scored: 0|1, res: {score, total, right, graded}, when} },
  * synced to the student's account by auth.js. Answering and scoring are quiz.js's (window.litcritInitQuiz),
@@ -411,7 +418,9 @@
       " points" + (t.essay ? ", plus an essay" : "") + ". Choose an answer for each one, then press “Score test” in the score bar.</p>" +
       (t.notes.length || missing ? '<ul class="gen-notes">' + t.notes.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") +
         (missing ? "<li>" + missing + " question" + (missing === 1 ? " has" : "s have") + " since been taken off the site, so " + (missing === 1 ? "it’s" : "they’re") + " left out.</li>" : "") + "</ul>" : "") +
-      '<p class="gen-back"><a href="./">← Build another test</a></p>' +
+      '<p class="gen-back"><a href="./">← Build another test</a><span class="gen-print">' +
+      '<button type="button" class="fc-btn small" data-print="test">Print test</button>' +
+      '<button type="button" class="fc-btn small" data-print="key">Print answer key</button></span></p>' +
       '<div class="quiz" data-key="gen:' + esc(t.id) + '"><div class="scorebar" data-scorebar data-test="1" hidden>' +
       '<div class="sb-main"><span class="sb-label">Score</span> <strong data-sb-score>0</strong><span class="sb-of"> / ' + c.pts + "</span></div>" +
       '<div class="sb-stats"><span data-sb-answered>0 of ' + c.n + ' answered</span><span data-sb-acc></span></div>' +
@@ -466,6 +475,104 @@
       '<div class="ess-foot"><span class="ess-status" data-essay-status aria-live="polite"></span>' +
       '<span class="ess-actions"><button type="button" class="fc-btn small" data-essay-copy>Copy text</button><button type="button" class="fc-link warn" data-essay-clear>Delete essay</button></span></div>' +
       "</section></section>";
+  }
+  // ---------------------------------------------------------------- printing, in the released tests' format
+  function poss(name) { return name ? name + (/s$/.test(name) ? "’" : "’s") : "the following"; }
+  function choiceText(c) { c = esc(c); return /[.?!]["”’]?$/.test(c) ? c : c + "."; }
+  function printItem(q, n) {
+    return '<div class="pt-item"><p class="pt-stem"><span class="pt-n">' + n + ".</span>" + lines(q.q) + '</p><ol class="pt-ch">' +
+      q.c.map(function (c, k) { return "<li><span>" + q.l.charAt(k) + ")</span>" + choiceText(c) + "</li>"; }).join("") + "</ol></div>";
+  }
+  function printPassage(pid, first, last, tag) {
+    var p = bank.poems[pid];
+    if (!p) return "";
+    var who = (p[3] || []).map(function (a) { return bank.authors[a] ? bank.authors[a][0] : ""; }).filter(Boolean)[0] || "";
+    return '<div class="pt-block"><hr class="pt-rule"><div class="pt-keep">' + (tag || "") +
+      '<p class="pt-refer">Items ' + first + "–" + last + " refer to " + esc(poss(who)) + '</p><p class="pt-ptitle">' + esc(p[0]) + "</p></div>" +
+      (p[2] || "") + "</div>";
+  }
+  function printDoc(t, mode) {
+    var lv = meta.levels[t.lv], season = meta.season, rows = [];
+    var num = 0;
+    t.items.forEach(function (it) { var q = byId[it[0]]; if (q) rows.push({ q: q, sec: it[1], pa: it[2], n: ++num }); });
+    var head = "Literary Criticism Practice Test  •  " + lv + " " + season + "  •  page ";
+    var html = '<style>@page { size: letter; margin: 0.85in 0.8in 0.8in; @top-center { content: "' + head.replace(/"/g, "") + '" counter(page); } ' +
+      '@bottom-left { content: "Lit Crit App practice test"; } @bottom-right { content: "PAGE " counter(page); } } ' +
+      "@page :first { @top-center { content: none; } @bottom-left { content: none; } @bottom-right { content: none; } }</style>";
+    if (mode === "key") html = "<style>@page { size: letter; margin: 0.6in 0.9in; @top-center { content: none; } @bottom-left { content: none; } @bottom-right { content: none; } }</style>";
+    // The cover isn't counted: the first test page is page 1, as in the released tests.
+    else html += "<style>@page :first { counter-reset: page 0; }</style>";
+    if (mode === "key") {
+      var col = function (a, b) {
+        return '<ol class="pt-keycol" start="' + a + '">' + rows.slice(a - 1, b).map(function (r) { return "<li>" + esc(r.q.a) + "</li>"; }).join("") + "</ol>";
+      };
+      html += '<section class="pt-key"><p class="pt-keybanner">DO <b>NOT</b> DISTRIBUTE THIS <b>KEY</b> TO STUDENTS BEFORE OR DURING THE TEST.</p>' +
+        '<h1 class="pt-title">Lit Crit App Practice Test</h1><p class="pt-sub">' + esc(lv) + " • " + esc(season) + "</p>" +
+        '<div class="pt-keygrid">' + col(1, 30) + col(31, rows.length) + '<div class="pt-keynotes"><p><b>Please</b> note that the objective scores should not be altered to reflect the breaking of any ties. <i>Simply adjust ranking.</i></p>' +
+        "<p>The thirty items in Part 1 are worth one point each.</p><p>The twenty items in Part 2 are worth two points each.</p><p>The fifteen items in Part 3 are worth two points each.</p>" +
+        "<p>Built " + dateLabel(t.made) + " on the Lit Crit App study site (" + esc(srcLabel(t)) + "). Not an official UIL key.</p></div></div></section>";
+      return html;
+    }
+    // Cover
+    html += '<section class="pt-cover"><p class="pt-brand">LIT CRIT APP • PRACTICE TEST</p><h1>Literary Criticism</h1><p class="pt-level">' +
+      esc(lv) + " • " + esc(season) + '</p><div class="pt-boxes">' + (meta.rl || []).map(function (r) {
+        return '<div class="pt-box"><div>' + r[1] + '</div><p><b>' + esc((r[2] || r[0]).toUpperCase()) + "</b></p></div>";
+      }).join("") + '</div><p class="pt-warn">DO NOT TURN THIS PAGE UNTIL YOU ARE INSTRUCTED TO DO SO!</p>' +
+      '<p class="pt-note">Written for the Lit Crit App study site. Not an official UIL test.</p></section>';
+    // Part 1
+    var p1 = rows.filter(function (r) { return r.q.p === 1; }), p23 = rows.filter(function (r) { return r.q.p !== 1; });
+    html += '<section class="pt-part"><h1 class="pt-title">Lit Crit App Practice Test</h1><p class="pt-sub">Literary Criticism • ' + esc(lv) + " • " + esc(season) + "</p>" +
+      '<div class="pt-parthead"><b>Part 1: Knowledge of Literary Terms and of Literary History</b><b>' + p1.length + " items (1 point each)</b></div>" +
+      '<div class="pt-cols">' + p1.map(function (r) { return printItem(r.q, r.n); }).join("") + "</div></section>";
+    // Parts 2 and 3 run on in one pair of columns, as in the released tests
+    var n2 = rows.filter(function (r) { return r.q.p === 2; }).length, n3 = rows.length - p1.length - n2;
+    html += '<section class="pt-part pt-newpage"><div class="pt-parthead"><b>Part 2: The UIL Reading List</b><b>' + n2 + " items (2 points each)</b></div>" +
+      '<div class="pt-rl">' + (meta.rl || []).map(function (r, k) { return '<p style="padding-left:' + (k * 0.75) + 'in">' + r[1] + (r[2] ? " by " + esc(r[2]) : "") + "</p>"; }).join("") + "</div>" +
+      '<div class="pt-cols">';
+    var lastSec = "", partShown = false;
+    p23.forEach(function (r, i) {
+      var tag = "";
+      if (r.q.p === 3 && !partShown) {
+        partShown = true;
+        tag = '<p class="pt-p3"><b>Part 3: Ability in Literary Criticism</b><br><b class="pt-right">' + n3 + " items (2 points each)</b></p>";
+      }
+      if (r.pa) {
+        var last = r.n;
+        for (var j = i + 1; j < p23.length && !p23[j].pa && p23[j].q.p === r.q.p; j++) last = p23[j].n;
+        html += printPassage(r.pa, r.n, last, tag);
+      } else if (tag) {
+        html += '<hr class="pt-rule">' + tag;
+      } else if (r.q.p === 2 && r.sec !== lastSec && lastSec) {
+        html += '<hr class="pt-rule">';
+      }
+      lastSec = r.sec;
+      html += printItem(r.q, r.n);
+    });
+    var ex = t.essay && essayOf(t.essay);
+    html += "</div>" + (ex ? '<p class="pt-next">The required tie-breaking essay prompt is found on the next page.</p>' : "") + "</section>";
+    if (ex) {
+      html += '<section class="pt-essay pt-newpage"><h2>Required Tie-Breaking Essay</h2>' +
+        "<p><b>Note well: Contestants who do not write an essay will be disqualified even if they are not involved in any tie. " +
+        "Any essay that does not demonstrate a sincere effort to discuss the assigned topic will be disqualified. " +
+        "The judge(s) should note carefully this criterion when breaking ties: ranking of essays for tie-breaking purposes " +
+        "should be based primarily on how well the topic has been addressed.</b></p>" +
+        "<p>Three sheets of paper have been provided; your written response should reflect the <i>Handbook</i>’s notion that " +
+        "an essay is a “moderately brief discussion of a restricted topic”: something more than just a few sentences.</p><hr>" +
+        '<div class="pt-prompt">' + ex[5] + "</div>" + ex[6].replace(/<p class="passage-label">Text<\/p>/g, "") + "</section>";
+    }
+    return html;
+  }
+  function printTest(t, mode) {
+    var old = document.querySelector(".pt-doc");
+    if (old) old.remove();
+    var doc = document.createElement("div");
+    doc.className = "pt-doc";
+    doc.innerHTML = printDoc(t, mode);
+    document.body.appendChild(doc);
+    document.documentElement.classList.add("pt-printing");
+    var done = function () { document.documentElement.classList.remove("pt-printing"); doc.remove(); window.removeEventListener("afterprint", done); };
+    window.addEventListener("afterprint", done);
+    window.print();
   }
   function whenQuiz(cb) {
     if (window.litcritInitQuiz) cb();
@@ -523,6 +630,12 @@
     showTest(t);
   });
   root.addEventListener("click", function (ev) {
+    var pr = ev.target.closest("[data-print]");
+    if (pr) {
+      var cur = load()[new URLSearchParams(location.search).get("t")];
+      if (cur) printTest(cur, pr.getAttribute("data-print"));
+      return;
+    }
     var del = ev.target.closest("[data-del]");
     if (del && confirm("Delete this test and your answers to it?")) {
       var id = del.getAttribute("data-del"), all = load(); delete all[id]; save(all);
