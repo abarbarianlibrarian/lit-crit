@@ -99,6 +99,7 @@ TABLES = {
         "name": "fldheIjKBCv88NxiU", "text": "fldJLtOZ8fZi1FEGB", "authors": "fldycqc8GJHDMnJot",
         "essays": "fldWFdsdA7r3ydtAR", "questions": "fld2W4ywICtx1aslc",
         "line_start": "fldo5D7AI9X0Fahsv", "numbering": "fld3g02pBAmsQRoDG", "layout": "fldAsx6tVA38uGcGy",
+        "footnotes": "flduYzm3z3etBESeN",
     }),
     "questions": ("tblOCo90Gz36SYv10", {
         "name": "fldRhddsjYnpVrK71", "test": "fldilaCNMHb6EYsJn", "prompt": "fld5RLsrVQAr8fhfo",
@@ -1306,19 +1307,45 @@ LINE_NUMBERS_BLANK = "None"
 
 def poem_html(p):
     """A poem or passage, one row per line, with UIL-style line numbers on the right (see linenums.py
-    and the Style Guide's "Line numbers"). Numbers are user-select: none, so copied text stays clean."""
+    and the Style Guide's "Line numbers"). Numbers are user-select: none, so copied text stays clean.
+    Footnotes (the Footnotes field, one "word: gloss" per * marker in the text): each * becomes a
+    small button that opens its note (nav.js), and every note is listed under the poem."""
     rows = linenums.number(p["text"], p.get("numbering"), p.get("line_start"), p.get("layout"), blank=LINE_NUMBERS_BLANK)
     prose = p.get("layout") == "Prose (paragraphs)"
     numbered = linenums.has_numbers(rows)
+    notes = linenums.footnotes(p["text"], p.get("footnotes")) if (p.get("footnotes") or "").strip() else []
+    marked = [x for x in notes if x[2]]
+    k = [0]
+
+    def marks(s):
+        html = e(s)
+        if not marked:
+            return html
+        def one(_):
+            if k[0] >= len(marked):
+                return "*"
+            label, gloss, _m = marked[k[0]]
+            k[0] += 1
+            return (f'<button type="button" class="fn" aria-label="Note on {e(label)}" '
+                    f'data-note="{e(label + ": " + gloss)}">*</button>')
+        return re.sub(r"\*", one, html)
+
     out = []
     for r in rows:
+        if r.kind == "jump":
+            continue
         if r.kind == "gap":
             out.append('<span class="pg"></span>'); continue
+        if r.kind == "gloss" and notes:
+            continue   # old in-text "* " line: shown in the notes list instead
         cls = {"line": "pl", "cont": "pl pc", "gloss": "pl pgl", "label": "pl plb"}[r.kind]
         ind = f' style="--i:{min(r.indent, 40)}"' if r.indent else ""
         # every row of a numbered poem keeps the number column, so all lines wrap at the same width
         num = f'<span class="ln">{r.show}</span>' if numbered else ""
-        out.append(f'<span class="{cls}"{ind}><span class="pt">{e(r.text)}</span>{num}</span>')
+        out.append(f'<span class="{cls}"{ind}><span class="pt">{marks(r.text)}</span>{num}</span>')
+    if notes:
+        items = "".join(f'<li>{"<b>" + e(l) + "</b> " if l else ""}{e(g)}</li>' for l, g, _m in notes)
+        out.append(f'<ul class="fnotes" aria-label="Notes">{items}</ul>')
     cls = "poem" + (" numbered" if numbered else "") + (" prose" if prose else "")
     return f'<div class="{cls}">{"".join(out)}</div>'
 

@@ -9,8 +9,13 @@ Text format (Poems and Passages, Text):
   - a blank line is a stanza break; leading spaces are indentation
   - "+ "  continues the line before it (a turnover or dropped half-line); not counted. It prints with a
           hanging indent; extra spaces after "+ " indent it further (a dropped half-line)
-  - "* "  a gloss or footnote; not counted
+  - "* "  a gloss or footnote; not counted (older texts; footnotes now go in the Footnotes field)
   - "# "  a label (section numeral, epigraph, poet and date); not counted
+  - "@ N" on a line of its own: the next counted line is number N (an excerpt that skips lines, after
+          a "# [. . .]" label). Not shown.
+  - "*" right after a word marks a footnote. The record's Footnotes field holds one note per line,
+          "word: gloss", in the order of the markers; notes beyond the markers (on the title or the
+          whole poem) are general notes. See footnotes() and with_notes().
 Record fields: Line Start (blank = 1), Line Numbering (Auto, Every 3/4/5/6, Every line, None),
 Layout (Verse, Prose (UIL lines), Prose (paragraphs)).
 
@@ -26,12 +31,15 @@ per-line data such as the essay page's glosses.
 import re
 from collections import namedtuple
 
-# kind: "line" (a counted line), "cont" (+ turnover), "gloss" (*), "label" (#), "gap" (blank line)
+# kind: "line" (a counted line), "cont" (+ turnover), "gloss" (*), "label" (#), "gap" (blank line),
+#       "jump" (@ N: renumbering, not shown)
 # text: the line without its marker and leading spaces; indent: the number of leading spaces
 # n: the counted line's number (cont rows carry their line's number); show: the number to print, or ""
 Row = namedtuple("Row", "kind text indent n show")
 
 EVERY = {"Every 3": 3, "Every 4": 4, "Every 5": 5, "Every 6": 6, "Every line": 1, "None": 0}
+JUMP = re.compile(r"^@\s*(\d{1,4})$")
+NOTE = re.compile(r"^(.{1,60}?)\s*:\s+(.+)$")
 LEGACY = re.compile(r"^(.*?\S)(?:[ \t]{2,}|\t)(\d{1,3})\s*$")   # "Was unfamiliar but, truth is, the man     4"
 
 
@@ -51,6 +59,9 @@ def _parse(line):
     body = line.rstrip()
     ind = len(body) - len(body.lstrip(" "))
     s = body.lstrip(" ")
+    m = JUMP.match(s)
+    if m:
+        return "jump", m.group(1), 0
     for mark, kind in (("+", "cont"), ("*", "gloss"), ("#", "label")):
         if s == mark or s.startswith(mark + " "):
             rest = s[1:]
@@ -143,6 +154,8 @@ def number(text, numbering=None, start=None, layout=None, blank="Auto"):
     # Count lines; a line's number prints on its last physical row (after any + turnovers).
     counted = []
     for kind, body, ind in parsed:
+        if kind == "jump":
+            n = int(body) - 1
         if kind == "line":
             n += 1
         counted.append(n if kind in ("line", "cont") else None)
@@ -159,13 +172,47 @@ def number(text, numbering=None, start=None, layout=None, blank="Auto"):
     return rows
 
 
+def footnotes(text, field):
+    """The record's footnotes as a list of (label, gloss, marked): marked is True for a note that belongs
+    to a "*" marker in the text (the n-th note goes with the n-th marker), False for a general note
+    (one on the title or the whole poem). A note line is "label: gloss"; without a label, the word
+    before its marker is used. Lines starting "* " in the old in-text format are read too."""
+    lines = [l.strip() for l in (field or "").replace("\r", "").split("\n") if l.strip()]
+    lines += [r.text for r in number(text, "None") if r.kind == "gloss"]
+    words = []
+    for r in number(text, "None"):
+        if r.kind in ("line", "cont", "label"):
+            for m in re.finditer(r"\*", r.text):
+                w = re.findall(r"[\w'’\-]+", r.text[:m.start()])
+                words.append(w[-1] if w else "")
+    out = []
+    for k, l in enumerate(lines):
+        l = re.sub(r"^\*+\s*", "", l)
+        m = NOTE.match(l)
+        label, gloss = (m.group(1).strip(), m.group(2).strip()) if m else ("", l)
+        if k < len(words):
+            out.append((label or words[k], gloss, True))
+        else:
+            out.append((label, gloss, False))
+    marked = [x for x in out if x[2]]
+    general = [x for x in out if not x[2]]
+    return marked + general
+
+
+def with_notes(text, field):
+    """Text with the Footnotes field added as "* gloss" lines after the poem, the way UIL prints
+    them (for the practice-test PDF builder)."""
+    extra = [f"* {g}" for _, g, _ in footnotes(text, field)] if (field or "").strip() else []
+    return (text or "").rstrip("\n") + ("\n\n" + "\n".join(extra) if extra else "")
+
+
 def has_numbers(rows):
     return any(r.show for r in rows)
 
 
 def plain(rows):
     """The text without markers or numbers (for search, previews and copy)."""
-    return "\n".join((" " * r.indent + r.text) if r.kind != "gap" else "" for r in rows)
+    return "\n".join((" " * r.indent + r.text) if r.kind != "gap" else "" for r in rows if r.kind != "jump")
 
 
 # ---------------------------------------------------------------- self-test
@@ -206,6 +253,15 @@ def _check():
            "To find out what it says            8")
     r = number(old)
     assert shown(r) == [("Was unfamiliar but, truth is, the man", "4"), ("To find out what it says", "8")]
+    # An excerpt that skips lines: "@ 40" sets the next line's number.
+    jump = "a\nb\nc\nd\ne\n# [. . .]\n@ 40\nf\ng\nh\ni\nj"
+    r = number(jump, numbering="Every 5")
+    assert [x.show for x in r if x.show] == ["5", "40"] and r[6].kind == "jump" and r[7].n == 40
+    # Footnotes: markers in the text, notes in their own field (in marker order); extras are general.
+    poem = "Nor yet a floating spar* to men that sink\nAnd rise* and sink"
+    assert footnotes(poem, "spar: pole\nsurge\nTitle: a note on the title") == [
+        ("spar", "pole", True), ("rise", "surge", True), ("Title", "a note on the title", False)]
+    assert with_notes(poem, "spar: pole").endswith("\n\n* pole")
     print("linenums: all checks passed")
 
 
