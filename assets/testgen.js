@@ -18,10 +18,11 @@
  *   Whole test: no two questions share a correct answer; keys spread across A-E with no more than three
  *   of one letter in a row where the order allows; the key is the uniquely longest choice on at most
  *   about 1 question in 7. Released questions are never edited.
- *   "Official only" draws everything from released tests (Part 2 is one released test's whole Part 2, on
- *   an earlier reading list). "Practice only" uses only approved practice questions.
+ *   Parts 1 and 3 each have their own source (Katy, Dec 3, 2026): UIL mix, Official only (released
+ *   questions; Part 3 prints released poems with their questions as they were) or Practice only (approved
+ *   practice questions). Part 2 is always this year's reading list, so always approved practice questions.
  *
- * Storage: litcrit-gen-v1 { "<test id>": {id, lv, mix, made, items: [[question id, section, passage id]],
+ * Storage: litcrit-gen-v1 { "<test id>": {id, lv, src: {1: source, 3: source}, made, items: [[question id, section, passage id]],
  *   notes: [..], ans: {question id: letter}, scored: 0|1, res: {score, total, right, graded}, when} },
  * synced to the student's account by auth.js. Answering and scoring are quiz.js's (window.litcritInitQuiz),
  * with this test's own store, so generated tests never touch the released tests' answers or scores.
@@ -31,6 +32,12 @@
   if (!root) return;
   var KEY = "litcrit-gen-v1";
   var MIXES = { uil: "UIL mix", official: "Official only", practice: "Practice only" };
+  // Tests built before Dec 3, 2026 (late afternoon) had one source for the whole test ("mix").
+  function srcOf(t) { return t.src || { 1: t.mix, 3: t.mix }; }
+  function srcLabel(t) {
+    var s = srcOf(t);
+    return s[1] === s[3] ? "Parts 1 and 3: " + MIXES[s[1]] : "Part 1: " + MIXES[s[1]] + " · Part 3: " + MIXES[s[3]];
+  }
   var SECTION = { N: "Novel", Y: "Play", B: "Poetry" };
   var bank = null, meta = null, byId = {};
 
@@ -175,27 +182,9 @@
     return shuffle(got).map(function (q) { return { q: q, sec: "", pa: "" }; });
   }
 
-  function part2(ctx, lv, mix, notes) {
+  function part2(ctx, lv, notes) {
+    // Always this year's reading list: approved practice questions only.
     var out = [];
-    if (mix === "official") {
-      // One released test's whole Part 2 (an earlier year's reading list), from this level if possible.
-      var tests = {};
-      bank.q.forEach(function (q) { if (q.p === 2 && !q.pr && q.t >= 0) (tests[q.t] = tests[q.t] || []).push(q); });
-      var ids = Object.keys(tests).filter(function (t) { return tests[t].length >= 18; });
-      var same = ids.filter(function (t) { return meta.tl[t] === lv; });
-      var t = shuffle(same.length ? same : ids)[0];
-      if (t == null) return out;
-      var last = "";
-      tests[t].sort(function (a, b) { return (+a.n || 0) - (+b.n || 0); }).forEach(function (q) {
-        if (ctx.ids[q.i]) return;
-        ctx.add(q);
-        var pa = q.po[0] && q.po[0] !== last && hasText(q.po[0]) ? q.po[0] : "";
-        if (q.po[0]) last = q.po[0];
-        out.push({ q: q, sec: m(q)[3], pa: pa });
-      });
-      notes.push("Part 2 is the Part 2 of the " + bank.tests[t][0] + " test, on that year’s reading list.");
-      return out;
-    }
     var pr = bank.q.filter(function (q) { return q.p === 2 && q.pr && m(q)[3]; });
     function story(q) { return m(q)[4]; }
     // Short stories: one question per story, early-season stories only before Region.
@@ -344,16 +333,16 @@
     }
   }
 
-  function build(lv, mix) {
+  function build(lv, src) {
     bank.q.forEach(function (q) { q._picked = false; });
     var ctx = new Ctx(), notes = [];
-    // Part 2 is chosen first: it has the fewest questions to choose from (and in "Official only" it is a
-    // released test's whole Part 2), so Parts 1 and 3 avoid its answers rather than the other way round.
-    var p2 = part2(ctx, lv, mix, notes), p1 = part1(ctx, lv, mix, notes), p3 = part3(ctx, lv, mix, notes);
+    // Part 2 is chosen first: it has the fewest questions to choose from, so Parts 1 and 3 avoid its
+    // answers rather than the other way round.
+    var p2 = part2(ctx, lv, notes), p1 = part1(ctx, lv, src[1], notes), p3 = part3(ctx, lv, src[3], notes);
     var items = p1.concat(p2, p3);
     fixRuns(items);
     var id = Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
-    return { id: id, lv: lv, mix: mix, made: Date.now(), notes: notes, ans: {}, scored: 0,
+    return { id: id, lv: lv, src: src, made: Date.now(), notes: notes, ans: {}, scored: 0,
              items: items.map(function (it) { return [it.q.i, it.sec, it.pa]; }) };
   }
 
@@ -398,7 +387,7 @@
     var missing = t.items.filter(function (it) { return !byId[it[0]]; }).length;
     var c = counts(t);
     var html = '<p class="eyebrow">Test</p><h1>' + esc(title(t)) + "</h1>" +
-      '<p class="lede">Built ' + dateLabel(t.made) + " · " + MIXES[t.mix] + " · " + c.n + " questions · " + c.pts +
+      '<p class="lede">Built ' + dateLabel(t.made) + " · " + srcLabel(t) + " · " + c.n + " questions · " + c.pts +
       " points. Choose an answer for each one, then press “Score test” in the score bar.</p>" +
       (t.notes.length || missing ? '<ul class="gen-notes">' + t.notes.map(function (x) { return "<li>" + esc(x) + "</li>"; }).join("") +
         (missing ? "<li>" + missing + " question" + (missing === 1 ? " has" : "s have") + " since been taken off the site, so " + (missing === 1 ? "it’s" : "they’re") + " left out.</li>" : "") + "</ul>" : "") +
@@ -465,7 +454,7 @@
     box.querySelector("ul").innerHTML = tests.map(function (t) {
       var c = counts(t), answered = Object.keys(t.ans || {}).length;
       var status = t.scored && t.res ? "Scored " + t.res.score + " / " + t.res.total : answered ? answered + " of " + c.n + " answered" : "Not started";
-      return '<li><a href="?t=' + esc(t.id) + '"><b>' + esc(title(t)) + "</b><span>" + dateLabel(t.made) + " · " + MIXES[t.mix] + " · " + status +
+      return '<li><a href="?t=' + esc(t.id) + '"><b>' + esc(title(t)) + "</b><span>" + dateLabel(t.made) + " · " + srcLabel(t) + " · " + status +
         '</span></a><button type="button" class="gen-del" data-del="' + esc(t.id) + '">Delete</button></li>';
     }).join("");
   }
@@ -483,8 +472,9 @@
 
   root.addEventListener("submit", function (ev) {
     ev.preventDefault();
-    var f = ev.target, lv = +f.querySelector("[name=level]:checked").value, mix = f.querySelector("[name=mix]:checked").value;
-    var t = build(lv, mix), all = load();
+    var f = ev.target, lv = +f.querySelector("[name=level]:checked").value;
+    var src = { 1: f.querySelector("[name=p1]:checked").value, 3: f.querySelector("[name=p3]:checked").value };
+    var t = build(lv, src), all = load();
     all[t.id] = t;
     save(all);
     history.pushState(null, "", "?t=" + t.id);

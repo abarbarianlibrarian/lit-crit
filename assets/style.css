@@ -1557,3 +1557,4 @@ a.mc-stop { text-decoration: none; }
 .gen-missing { padding: 12px 16px; border-radius: 10px; background: var(--accent-soft); font: 400 14.5px/1.5 var(--sans); }
 .gen-notes { margin: 0 0 16px; padding: 12px 16px 12px 34px; border-radius: 10px; background: var(--paper-2); font: 400 14.5px/1.5 var(--sans); }
 .gen-back { margin: 0 0 18px; font: 500 14.5px var(--sans); }
+.gen-fixed { margin: 0; padding: 12px 16px; border: 1px dashed var(--rule); border-radius: 12px; background: var(--paper); font: 400 14.5px/1.45 var(--sans); color: var(--ink-2); }
