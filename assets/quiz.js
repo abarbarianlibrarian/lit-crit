@@ -10,11 +10,15 @@
  * for signed-in visitors auth.js also saves them to their account.
  * Outside practice tests (term, author, work and poem pages: .quiz[data-instant]) each question is
  * marked the moment a choice is clicked, its links appear, and nothing is saved or restored.
+ *
+ * Quizzes drawn after the page loads (generated tests, /test/build/, Dec 2026) are started with
+ * window.litcritInitQuiz(quiz). Such a quiz may carry its own storage as quiz.litcritStore
+ * ({get, save, forget, isScored, setScored, record, unrecord, last, cleared}), so its answers and
+ * score are kept apart from the released tests' (see defaultStore for what each one does).
  */
 // Signed-in visitors: wait until their saved progress has been loaded (auth.js).
 (window.litcritReady || Promise.resolve()).then(function () {
   var quizzes = document.querySelectorAll(".quiz");
-  if (!quizzes.length) return;
   document.documentElement.classList.add("quiz-ready");
 
   // ---- remembering answers and scored pages
@@ -29,6 +33,34 @@
   function forget(ids) { var a = load(KEY); ids.forEach(function (id) { delete a[id]; }); store(KEY, a); }
   function quizKey(quiz, i) { return location.pathname + "#" + i; }
   function setScored(key, on) { var s = load(SCORED); if (on) s[key] = 1; else delete s[key]; store(SCORED, s); }
+  // Where a quiz keeps its answers and score: released tests and every other page use the shared keys.
+  function defaultStore(quiz) {
+    var key = function () { return quiz.getAttribute("data-key"); };
+    var cache = null;
+    return {
+      get: function (id) { cache = cache || load(KEY); return cache[id]; },   // read once, at start-up
+      save: saveAnswer,
+      forget: forget,
+      isScored: function () { return !!load(SCORED)[key()]; },
+      setScored: function (on) { setScored(key(), on); },
+      record: function (r) {
+        var all = load(SCORES), prev = all[location.pathname];
+        r.key = key(); r.when = prev && prev.when || Date.now();
+        all[location.pathname] = r;
+        store(SCORES, all);
+      },
+      unrecord: function () {
+        var scores = load(SCORES);
+        if (scores[location.pathname] && scores[location.pathname].key === key()) {
+          delete scores[location.pathname];
+          store(SCORES, scores);
+        }
+      },
+      last: function () { saveLast(quiz); },
+      cleared: function () { if (load(LAST).p === location.pathname) saveLast(quiz); }
+    };
+  }
+  function storeOf(quiz) { return quiz.litcritStore || (quiz.litcritDefault = quiz.litcritDefault || defaultStore(quiz)); }
   // The practice test answered most recently, for the Study page's "Pick up where you left off".
   var LAST = "litcrit-last-v1";
   function saveLast(quiz) {
@@ -60,7 +92,7 @@
     });
     q.setAttribute("data-answer", letter);
     q.classList.add("answered");
-    if (!restoring) saveAnswer(q.getAttribute("data-qid"), letter);
+    if (!restoring) storeOf(q.closest(".quiz")).save(q.getAttribute("data-qid"), letter);
   }
 
   function grade(q) {
@@ -178,16 +210,13 @@
       graded++;
       if (q.classList.contains("got-it")) { earned += p; right++; }
     });
-    var all = load(SCORES), prev = all[location.pathname];
-    all[location.pathname] = { score: earned, total: total, right: right, graded: graded, qids: qids,
-                               key: quiz.getAttribute("data-key"), when: prev && prev.when || Date.now() };
-    store(SCORES, all);
+    storeOf(quiz).record({ score: earned, total: total, right: right, graded: graded, qids: qids });
   }
 
   function scoreQuiz(quiz, restoring) {
     quiz.classList.add("scored");
     quiz.querySelectorAll(".q").forEach(grade);
-    if (!restoring) setScored(quiz.getAttribute("data-key"), true);
+    if (!restoring) storeOf(quiz).setScored(true);
     recordTest(quiz);
     update(quiz);
   }
@@ -208,26 +237,23 @@
       });
     });
     quiz.classList.remove("scored");
-    setScored(quiz.getAttribute("data-key"), false);
-    var scores = load(SCORES);
-    if (scores[location.pathname] && scores[location.pathname].key === quiz.getAttribute("data-key")) {
-      delete scores[location.pathname];
-      store(SCORES, scores);
-    }
-    forget(ids);
+    var st = storeOf(quiz);
+    st.setScored(false);
+    st.unrecord();
+    st.forget(ids);
     update(quiz);
-    if (load(LAST).p === location.pathname) saveLast(quiz);
+    st.cleared();
     quiz.dispatchEvent(new CustomEvent("litcrit:cleared", { detail: { answered: ids.length } }));   // mock.js
   }
 
   // ---- start up
-  var saved = load(KEY), scoredPages = load(SCORED);
-  quizzes.forEach(function (quiz, i) {
+  function initQuiz(quiz, i) {
     if (quiz.hasAttribute("data-instant")) return;   // instant questions: nothing to restore
-    quiz.setAttribute("data-key", quizKey(quiz, i));
+    if (!quiz.hasAttribute("data-key")) quiz.setAttribute("data-key", quizKey(quiz, i));
     quiz.litcritClear = function () { clearQuiz(quiz); };   // used by mock.js to start a timed test fresh
+    var st = storeOf(quiz);
     quiz.querySelectorAll(".q:not([data-auto])").forEach(function (q) {
-      var letter = saved[q.getAttribute("data-qid")];
+      var letter = st.get(q.getAttribute("data-qid"));
       if (letter && q.querySelector('.choice[data-letter="' + letter + '"]')) select(q, letter, true);
     });
     var bar = quiz.querySelector("[data-scorebar]");
@@ -249,9 +275,12 @@
       });
       bar.hidden = false;
     }
-    if (scoredPages[quiz.getAttribute("data-key")]) scoreQuiz(quiz, true);
+    if (st.isScored()) scoreQuiz(quiz, true);
     else update(quiz);
-  });
+  }
+  quizzes.forEach(initQuiz);
+  window.litcritInitQuiz = function (quiz) { initQuiz(quiz, document.querySelectorAll(".quiz").length); };
+  document.dispatchEvent(new Event("litcrit:quizjs"));
 
   document.addEventListener("click", function (ev) {
     var choice = ev.target.closest(".choice");
@@ -266,6 +295,6 @@
     if (quiz.classList.contains("scored")) return;
     select(q, choice.getAttribute("data-letter"), false);
     update(quiz);
-    saveLast(quiz);
+    storeOf(quiz).last();
   });
 });
