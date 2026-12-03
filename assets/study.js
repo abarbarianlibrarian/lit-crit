@@ -1,6 +1,7 @@
 /*
- * Study page (/study/): contest countdown, flashcards due, practice-test progress and
- * "Pick up where you left off". Everything comes from this browser's saved progress
+ * Study page (/study/) and Test hub (/test/, Dec 3, 2026): contest countdown, flashcards due,
+ * practice-test and timed-mock-test progress, and "Pick up where you left off". Each part runs
+ * only when its tile is on the page. Everything comes from this browser's saved progress
  * (and, for signed-in visitors, their account: auth.js loads it before litcritReady).
  */
 (window.litcritReady || Promise.resolve()).then(function () {
@@ -24,7 +25,8 @@
     return { name: d[0], when: when, days: dayNum(when) - today };
   }).filter(function (d) { return d.days >= 0; });
   var cd = $("[data-countdown]");
-  if (!upcoming.length) { cd.hidden = true; }
+  if (!cd) { /* no countdown on this page */ }
+  else if (!upcoming.length) { cd.hidden = true; }
   else {
     var next = upcoming[0];
     var fmt = function (d, long) {
@@ -41,7 +43,7 @@
 
   // ---- practice tests
   var scores = load("litcrit-test-scores-v1"), list = Object.keys(scores).map(function (k) { return scores[k]; });
-  if (list.length) {
+  if (list.length && $("[data-ts-big]")) {
     $("[data-ts-big]").textContent = list.length + " of " + cfg.tests;
     var avg = Math.round(list.reduce(function (s, x) { return s + 100 * x.score / x.total; }, 0) / list.length);
     var best = Math.max.apply(null, list.map(function (x) { return x.score; }));
@@ -51,10 +53,26 @@
 
   // ---- the last practice test answered but not yet scored (saved by quiz.js)
   var last = load("litcrit-last-v1"), resume = $("[data-resume]");
-  if (last.p && !scores[last.p] && last.a > 0) {
+  if (resume && last.p && !scores[last.p] && last.a > 0) {
     resume.href = last.p;
     $("[data-resume-title]").textContent = last.t || "Your practice test";
     $("[data-resume-sub]").textContent = last.a + " of " + last.n + " answered · not scored yet";
     resume.hidden = false;
+  }
+
+  // ---- timed mock tests (attempts saved by mock.js; only the Test hub has this tile)
+  var mkBig = $("[data-mk-big]");
+  if (mkBig) {
+    var atts = load("litcrit-mock-attempts-v1"), all = Object.keys(atts).map(function (k) { return atts[k]; });
+    if (all.length) {
+      mkBig.textContent = plural(all.length, "attempt");
+      var scored = all.filter(function (a) { return typeof a.score === "number"; });
+      var latest = all.reduce(function (m, a) { return !m || (a.start || 0) > (m.start || 0) ? a : m; }, null);
+      var bits = [];
+      if (scored.length) bits.push("Best score " + Math.max.apply(null, scored.map(function (a) { return a.score; })));
+      if (latest && latest.start) bits.push("last on " + new Date(latest.start).toLocaleDateString(undefined, { month: "short", day: "numeric" }));
+      if (latest && latest.how === "running") bits.push("one clock is still running");
+      $("[data-mk-sub]").textContent = bits.length ? bits.join(" · ") + "." : "Timed mock tests you’ve started.";
+    }
   }
 });

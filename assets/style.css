@@ -13,6 +13,13 @@
   --study-soft: #dcebe8;
   --study-tint: #eef5f3;
   --study-btn: #1d5752;
+  --test: #33437e;
+  --test-soft: #e2e6f4;
+  --test-tint: #f1f3fa;
+  --test-btn: #33437e;
+  --teal: #1d5752;
+  --teal-tint: #eef5f3;
+  --teal-btn: #1d5752;
   --ref-btn: #8c2f1f;
   --serif: "Newsreader", "Iowan Old Style", Georgia, serif;
   --sans: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
@@ -34,6 +41,13 @@
     --study-soft: #1b3431;
     --study-tint: #172a28;
     --study-btn: #2b6f66;
+    --test: #aab7ec;
+    --test-soft: #232b47;
+    --test-tint: #1b2035;
+    --test-btn: #3f5096;
+    --teal: #8fcfc5;
+    --teal-tint: #172a28;
+    --teal-btn: #2b6f66;
     --ref-btn: #a8432f;
     color-scheme: dark;
   }
@@ -53,6 +67,13 @@
   --study-soft: #1b3431;
   --study-tint: #172a28;
   --study-btn: #2b6f66;
+  --test: #aab7ec;
+  --test-soft: #232b47;
+  --test-tint: #1b2035;
+  --test-btn: #3f5096;
+  --teal: #8fcfc5;
+  --teal-tint: #172a28;
+  --teal-btn: #2b6f66;
   --ref-btn: #a8432f;
   color-scheme: dark;
 }
@@ -86,6 +107,12 @@ img { max-width: 100%; }
 .nav > a:hover, .ddbtn:hover, .dd.open .ddbtn { background: var(--chip); color: var(--ink); }
 .nav > a[aria-current], .ddbtn.on { color: var(--accent); background: var(--accent-soft); }
 .mode-study .ddbtn.on { color: var(--study); background: var(--study-soft); }
+/* Test pages (Dec 3, 2026) reuse every Study component in the Test colors: the study variables
+   are pointed at the test ones, so score bars, buttons, tiles and mock screens turn indigo. */
+.mode-test { --study: var(--test); --study-soft: var(--test-soft); --study-tint: var(--test-tint); --study-btn: var(--test-btn); }
+.mode-test .ddbtn.on { color: var(--test); background: var(--test-soft); }
+.mode-test .cta-study { --study-tint: var(--teal-tint); --study-btn: var(--teal-btn); }
+.mode-test .tile-dark h2 { color: #dfe4f6; }
 .ddbtn .chev { transition: transform .15s; }
 .dd.open .ddbtn .chev { transform: rotate(180deg); }
 .dd { position: relative; }
@@ -1170,7 +1197,7 @@ button.fc-tag:hover { background: var(--chip-hover); }
 
 /* ---------------------------------------------------------------- Reference and Study modes */
 .eyebrow { margin: 0 0 8px; font: 600 12px/1 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
-.mode-study .eyebrow { color: var(--study); }
+.mode-study .eyebrow, .mode-test .eyebrow { color: var(--study); }
 .eyebrow-sm { display: block; font: 600 11px/1.2 var(--sans); letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); }
 .btn {
   display: inline-flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 18px;
@@ -1179,7 +1206,8 @@ button.fc-tag:hover { background: var(--chip-hover); }
 .btn:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 .btn-ref { background: var(--ref-btn); color: #fff; }
 .btn-study { background: var(--study-btn); color: #fff; }
-.btn-ref:hover, .btn-study:hover { filter: brightness(1.12); color: #fff; }
+.btn-test { background: var(--test-btn); color: #fff; }
+.btn-ref:hover, .btn-study:hover, .btn-test:hover { filter: brightness(1.12); color: #fff; }
 .btn-soft { background: var(--chip); color: var(--ink); }
 .btn-soft:hover { background: var(--chip-hover); color: var(--ink); }
 .btn-sm { min-height: 40px; padding: 0 14px; font-size: 14px; }
@@ -1212,6 +1240,8 @@ button.fc-tag:hover { background: var(--chip-hover); }
 .door h2 { margin: 0; font: 500 27px/1.15 var(--serif); letter-spacing: 0; text-transform: none; color: var(--ink); }
 .door-icon { flex: none; width: 44px; height: 44px; border-radius: 10px; display: flex; align-items: center; justify-content: center; background: var(--accent-soft); color: var(--accent); }
 .door-study .door-icon { background: var(--study-soft); color: var(--study); }
+.door-test .eyebrow { color: var(--test); }
+.door-test .door-icon { background: var(--test-soft); color: var(--test); }
 .door-sub { margin: 0; color: var(--ink-2); }
 .door-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; font: 400 15.5px/1.4 var(--sans); }
 .door-list li { display: flex; gap: 10px; align-items: baseline; }
@@ -1233,13 +1263,14 @@ button.fc-tag:hover { background: var(--chip-hover); }
 .refrow-count { font: 500 13px/1 var(--sans); color: var(--ink-2); }
 .refrow-sub { display: block; margin-top: 2px; font: 400 15px/1.45 var(--sans); color: var(--ink-2); }
 .refrow-arrow { font: 400 22px/1 var(--sans); color: var(--accent); }
-.cta-study {
+.cta-study, .cta-test {
   display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; margin-top: 32px;
   padding: 18px 22px; border-radius: 12px; background: var(--study-tint); text-decoration: none; color: var(--ink);
 }
-.cta-study:hover { color: var(--ink); }
-.cta-study b { display: block; font: 500 20px/1.3 var(--serif); }
-.cta-study span span { font: 400 14.5px/1.4 var(--sans); color: var(--ink-2); }
+.cta-test { background: var(--test-tint); }
+.cta-study:hover, .cta-test:hover { color: var(--ink); }
+.cta-study b, .cta-test b { display: block; font: 500 20px/1.3 var(--serif); }
+.cta-study span span, .cta-test span span { font: 400 14.5px/1.4 var(--sans); color: var(--ink-2); }
 
 /* Study page */
 .guest-note { margin: 0 0 22px; padding: 12px 16px; border-radius: 10px; background: var(--paper-2); font: 400 14.5px/1.5 var(--sans); }
@@ -1274,9 +1305,11 @@ button.fc-tag:hover { background: var(--chip-hover); }
 .rlcard-by { font: 400 14px/1.4 var(--sans); color: var(--ink-2); }
 .rlcard-links { display: flex; flex-wrap: wrap; gap: 14px; margin-top: 4px; font: 500 14px/1.4 var(--sans); }
 .more-line { margin: 14px 0 0; font: 500 14px/1.5 var(--sans); }
-.mode-study main a:not(.btn):not(.chip):not(.tool):not(.resume):not(.rlcard-title):not(.brand):not(.acct-link) { color: var(--study); }
-.mode-study .nav > a:not([aria-current]), .mode-study .ddbtn:not(.on), .mode-study .menu .mi { color: var(--ink-2); }
-.mode-study .menu .mi b { color: var(--ink); }
+.mode-study main a:not(.btn):not(.chip):not(.tool):not(.resume):not(.rlcard-title):not(.brand):not(.acct-link):not(.cta-study):not(.cta-test),
+.mode-test main a:not(.btn):not(.chip):not(.tool):not(.resume):not(.rlcard-title):not(.brand):not(.acct-link):not(.cta-study):not(.cta-test) { color: var(--study); }
+.mode-study .nav > a:not([aria-current]), .mode-study .ddbtn:not(.on), .mode-study .menu .mi,
+.mode-test .nav > a:not([aria-current]), .mode-test .ddbtn:not(.on), .mode-test .menu .mi { color: var(--ink-2); }
+.mode-study .menu .mi b, .mode-test .menu .mi b { color: var(--ink); }
 
 /* Quick quiz */
 .crumbs-study { margin: 0 0 6px; font: 500 13px/1 var(--sans); }
