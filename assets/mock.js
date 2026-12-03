@@ -21,7 +21,7 @@
  *   litcrit-mock-attempts-v1  { "<path>@<start>": {id, p, n, start, end, dur, used, how, answered, total, timeUp, clears, score, points, essay, essayWords} }
  *     how: "running" | "scored" | "stopped" ("cleared" on attempts saved before Nov 13, 2026)
  *
- * /study/mock/ (the chooser, [data-mock-pick]): pick a test, or let the site pick one not yet tried.
+ * /test/mock/ (the chooser, [data-mock-pick]): pick a test, or let the site pick one not yet tried.
  */
 function litcritMock(fn) {
   // Wait for every deferred script (quiz.js must set up the test first), then for saved progress (auth.js).

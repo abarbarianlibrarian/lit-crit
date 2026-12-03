@@ -999,10 +999,12 @@ def ext_link(url, label):
 
 
 def page(title, body, active=None, description="", path="", extra_head=""):
-    mode = "home" if active == "home" else "study" if active in STUDY_KEYS else "ref" if active else ""
+    mode = ("home" if active == "home" else "test" if active in TEST_KEYS else "study" if active in STUDY_KEYS
+            else "ref" if active else "")
     nav = (f'<a class="navlink" href="{BASE}"{" aria-current=page" if mode == "home" else ""}>Home</a>'
            + nav_menu("ref", "Reference", "reference/", mode == "ref", NAV_MENUS.get("ref", ""))
-           + nav_menu("study", "Study", "study/", mode == "study", NAV_MENUS.get("study", "")))
+           + nav_menu("study", "Study", "study/", mode == "study", NAV_MENUS.get("study", ""))
+           + nav_menu("test", "Test", "test/", mode == "test", NAV_MENUS.get("test", "")))
     full_title = f"{title} · {SITE_TITLE}" if title != SITE_TITLE else SITE_TITLE
     desc = e(re.sub(r"\s+", " ", description).strip()[:300], quote=True)
     canon = f'<link rel="canonical" href="{SITE_URL}{path}">' if SITE_URL else ""
@@ -1519,7 +1521,7 @@ def mock_essay_html(db, rel, x):
 
 
 def mock_page(db, rel):
-    """/study/mock/: choose a released test to take as a timed 90-minute mock test (assets/mock.js)."""
+    """/test/mock/ (was /study/mock/ until Dec 3, 2026): choose a released test to take as a timed 90-minute mock test (assets/mock.js)."""
     by_year = defaultdict(list)
     full = total_tests = 0
     for t in sorted(db["tests"].values(), key=test_sort):
@@ -1535,7 +1537,7 @@ def mock_page(db, rel):
             f'<option value="{t["url"]}"{" data-full" if is_full else ""}>{e(label)}</option>')
     opts = "".join(f'<optgroup label="{y or "Other"}">{"".join(v)}</optgroup>'
                    for y, v in sorted(by_year.items(), key=lambda kv: -kv[0]))
-    body = f"""<p class="eyebrow">Study</p>
+    body = f"""<p class="eyebrow">Test</p>
 <h1>Timed mock test</h1>
 <p class="lede">Take a released test under contest conditions: 90 minutes, a warning at 15 minutes left, and no answers until you score it.</p>
 <form class="mock-pick" data-mock-pick onsubmit="return false">
@@ -1548,9 +1550,9 @@ def mock_page(db, rel):
 </form>
 <p class="muted">The clock starts only when you press “Start the clock” on the next screen. Any test page also has a “Take it as a timed mock test” link.{'' if full == total_tests else f' “Pick one” chooses only from the {full} full 100-point tests.'}</p>
 """
-    write("study/mock/index.html", page("Timed mock test", body, "study",
+    write("test/mock/index.html", page("Timed mock test", body, "test",
                                         "Take a released UIL Literary Criticism test as a timed 90-minute mock test.",
-                                        "study/mock/", extra_head=MOCK_SCRIPT))
+                                        "test/mock/", extra_head=MOCK_SCRIPT))
 
 
 def poem_page(db, rel, p):
@@ -3524,8 +3526,11 @@ def daily_section(db, rel, resolver):
 
 # ---------------------------------------------------------------- modes: menu, Reference and Study pages
 
-# Pages that belong to Study in the menu; every other section belongs to Reference.
-STUDY_KEYS = {"tests", "essays", "flashcards", "resources", "study"}
+# Pages that belong to Study and to Test in the menu; every other section belongs to Reference.
+# Test (Dec 3, 2026): the released tests (/tests/, addresses kept so saved scores stay put), the Test hub
+# (/test/) and the timed mock test (/test/mock/).
+STUDY_KEYS = {"essays", "flashcards", "resources", "study"}
+TEST_KEYS = {"tests", "test"}
 RESOLVER = None
 NAV_MENUS = {}          # filled by build_nav_menus once the data is loaded
 
@@ -3589,14 +3594,16 @@ def build_nav_menus(db):
         this_year = (f'<div class="gl">This year · {e(rl["year"].replace("-", "–"))}</div>'
                      + mi("study/#this-year", "Reading list", names))
     NAV_MENUS["study"] = (
-        '<div>' + mi("study/", "Study home", "Countdown, cards due, your scores")
-        + mi("tests/", "Practice tests", f"{len(db['tests'])} released tests, scored out of 100")
+        '<div>' + mi("study/", "Study home", "Countdown, cards due, your progress")
         + mi("study/quiz/", "Quick quiz", "10 questions by part or topic")
-        + mi("study/mock/", "Timed mock test", "A released test in 90 minutes")
         + mi("essays/", "Essay prompts", "Past prompts with the full poem") + '</div>'
         + '<div>' + mi("flashcards/", "Flashcards", "Terms, authors, works and prizes")
         + mi("flashcards/review/", "Today’s cards", "Your daily cards plus today’s share of the rest")
         + this_year + mi("resources/", "Resources", "Guides and texts, free ones marked") + '</div>')
+    NAV_MENUS["test"] = (
+        '<div>' + mi("test/", "Test home", "Your scores, mock tests and where you left off")
+        + mi("tests/", "Practice tests", f"{len(db['tests'])} released tests, scored out of 100") + '</div>'
+        + '<div>' + mi("test/mock/", "Timed mock test", "A released test in 90 minutes") + '</div>')
 
 
 def home(db, rel, resolver):
@@ -3612,7 +3619,13 @@ def home(db, rel, resolver):
   <p class="door-sub">Practice for the UIL contest and track your progress.</p>
   <a class="btn btn-study" href="{base}study/">Start studying →</a>
 </section>"""
-    lede = "Everything you need for the UIL Literary Criticism contest: a cross-referenced library to look things up, and a place to practice."
+    door_test = """<section class="door door-test" aria-labelledby="door-test">
+  <div class="door-head"><span class="door-icon" aria-hidden="true"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2.5 2.5"/><path d="M9.5 2.5h5"/></svg></span>
+  <div><p class="eyebrow">Test</p><h2 id="door-test">Take a full test</h2></div></div>
+  <p class="door-sub">Released tests, scored out of 100, at your own pace or timed.</p>
+  <a class="btn btn-test" href="{base}test/">Take a test →</a>
+</section>"""
+    lede = "Everything you need for the UIL Literary Criticism contest: a cross-referenced library to look things up, a place to practice, and full tests to take."
     body = f"""
 <section class="hero">
   <h1>{e(SITE_TITLE)}</h1>
@@ -3622,7 +3635,7 @@ def home(db, rel, resolver):
     <div class="results" hidden data-results></div>
   </form>
 </section>
-<div class="doors">{door_ref.format(base=BASE)}{door_study.format(base=BASE)}</div>
+<div class="doors">{door_ref.format(base=BASE)}{door_study.format(base=BASE)}{door_test.format(base=BASE)}</div>
 {daily_section(db, rel, resolver)}
 """
     write("index.html", page(SITE_TITLE, body, "home", lede, "", extra_head=FC_SCRIPT))
@@ -3698,9 +3711,7 @@ def study_page(db, rel):
     tools = "".join(
         f'<a class="tool" href="{BASE}{href}"><b>{title}</b><span>{sub}</span></a>'
         for href, title, sub in (
-            ("tests/", "Practice tests", "Full released tests, scored out of 100"),
             ("study/quiz/", "Quick quiz", "10 questions by part, set, period or reading list"),
-            ("study/mock/", "Timed mock test", "A released test against a 90-minute clock"),
             ("flashcards/", "Flashcards", "Daily, weekly and monthly boxes, with a study streak"),
             ("essays/", "Essay prompts", f"{len(db['essays'])} prompts with the poem’s full text")))
     body = f"""<p class="eyebrow">Study</p>
@@ -3725,16 +3736,63 @@ def study_page(db, rel):
     <h2>Practice tests</h2>
     <b class="tile-big" data-ts-big>0 of {len(tests)}</b>
     <span class="tile-sub" data-ts-sub>Take a released test and score it to see your progress here.</span>
-    <a class="btn btn-study btn-sm" href="{BASE}tests/">See all tests</a>
+    <a class="btn btn-study btn-sm" href="{BASE}test/">Go to Test</a>
   </section>
 </div>
 <a class="resume" href="#" data-resume hidden><span><span class="eyebrow-sm">Pick up where you left off</span>
 <b data-resume-title></b><span class="resume-sub" data-resume-sub></span></span><span class="btn btn-soft">Resume →</span></a>
 <section class="block"><h2>Ways to study</h2><div class="tools">{tools}</div></section>
 {year_html}
+<a class="cta-test" href="{BASE}test/"><span><b>Ready for a full test?</b><span>Released tests and timed mock tests are in Test.</span></span>
+<span class="btn btn-test">Go to Test →</span></a>
 """
     write("study/index.html", page("Study", body, "study", "Practice tests, quick quizzes, flashcards and essay prompts for UIL Literary Criticism.",
                                    "study/", extra_head=f'<script src="{BASE}assets/study.js?v={BUILD_ID}" defer></script>' + FC_SCRIPT))
+
+
+def test_home(db, rel):
+    """/test/ (Dec 3, 2026): the Test hub. Countdown, practice-test and mock-test progress, the last test
+    left unscored, and the ways to take a test. Filled in by study.js from saved progress."""
+    n_tests = len(db["tests"])
+    data = {"dates": CONTEST_DATES, "tests": n_tests}
+    tools = "".join(
+        f'<a class="tool" href="{BASE}{href}"><b>{title}</b><span>{sub}</span></a>'
+        for href, title, sub in (
+            ("tests/", "Practice tests", f"All {n_tests} released tests. Answer at your own pace, then score out of 100"),
+            ("test/mock/", "Timed mock test", "A released test under contest conditions: 90 minutes, essay optional")))
+    body = f"""<p class="eyebrow">Test</p>
+<h1>Take a test</h1>
+<p class="lede">Full released UIL tests, scored out of 100 with a breakdown by part, at your own pace or against the clock.</p>
+<p class="guest-note" data-guest hidden>You’re testing as a guest, so your scores are saved in this browser only.
+<a href="{BASE}account/">Sign in or create an account</a> to keep them on any device.</p>
+<div class="tiles" data-study="{e(json.dumps(data), quote=True)}">
+  <section class="tile tile-dark" data-countdown>
+    <h2>Next contest date</h2>
+    <b class="tile-big" data-cd-big>&nbsp;</b>
+    <span class="tile-sub" data-cd-sub></span>
+    <ul class="plain cd-list" data-cd-list></ul>
+  </section>
+  <section class="tile">
+    <h2>Practice tests</h2>
+    <b class="tile-big" data-ts-big>0 of {n_tests}</b>
+    <span class="tile-sub" data-ts-sub>Take a released test and score it to see your progress here.</span>
+    <a class="btn btn-study btn-sm" href="{BASE}tests/">See all tests</a>
+  </section>
+  <section class="tile">
+    <h2>Timed mock tests</h2>
+    <b class="tile-big" data-mk-big>0 taken</b>
+    <span class="tile-sub" data-mk-sub>Take a released test in 90 minutes, as at the contest.</span>
+    <a class="btn btn-study btn-sm" href="{BASE}test/mock/">Start a mock test</a>
+  </section>
+</div>
+<a class="resume" href="#" data-resume hidden><span><span class="eyebrow-sm">Pick up where you left off</span>
+<b data-resume-title></b><span class="resume-sub" data-resume-sub></span></span><span class="btn btn-soft">Resume →</span></a>
+<section class="block"><h2>Ways to take a test</h2><div class="tools">{tools}</div></section>
+<a class="cta-study" href="{BASE}study/"><span><b>Want shorter practice?</b><span>Quick quizzes, flashcards and essay prompts are in Study.</span></span>
+<span class="btn btn-study">Go to Study →</span></a>
+"""
+    write("test/index.html", page("Test", body, "test", "Released UIL Literary Criticism tests and timed mock tests, scored out of 100.",
+                                  "test/", extra_head=f'<script src="{BASE}assets/study.js?v={BUILD_ID}" defer></script>'))
 
 
 def period_core(name):
@@ -4194,7 +4252,8 @@ def hover_previews(db, rel):
 
 
 def old_address_redirects(db):
-    """Pages at the old /tags/ addresses that forward to /sets/, so saved links and bookmarks keep working."""
+    """Pages at old addresses that forward to new ones (/tags/ → /sets/, /study/mock/ → /test/mock/),
+    so saved links and bookmarks keep working."""
     def stub(to):
         return (f'<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Moved</title>'
                 f'<meta name="robots" content="noindex"><link rel="canonical" href="{to}">'
@@ -4202,6 +4261,7 @@ def old_address_redirects(db):
                 f'<script>location.replace("{to}" + location.search + location.hash)</script></head>'
                 f'<body><p>This page has moved to <a href="{to}">{to}</a>.</p></body></html>')
     write("tags/index.html", stub(f"{BASE}sets/"))
+    write("study/mock/index.html", stub(f"{BASE}test/mock/"))   # moved to Test, Dec 3, 2026
     for g in db["tags"].values():
         write(f"tags/{g['slug']}/index.html", stub(g["url"]))
 
@@ -4307,6 +4367,7 @@ def main():
     home(db, rel, resolver)
     reference_page(db)
     study_page(db, rel)
+    test_home(db, rel)
     quiz_page(db, rel)
     mock_page(db, rel)
     search_page()
