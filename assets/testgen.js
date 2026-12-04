@@ -6,9 +6,9 @@
  *
  * Blueprint (Style Guide, uil-practice-test skill):
  *   Part 1: 30 questions, 1 point. Literary terms 16, literary history 6 (myth and Bible count here),
- *     prizes 4, authors and works 4. In the UIL mix, released reprints at UIL's rate (Invitational 20,
- *     District and Region 15, State 12), mostly from the same level or lower and a few years old, the rest
- *     approved practice questions. A keyed prize winner must fall in the level's prize range.
+ *     prizes 4, authors and works 4. Released questions only (Katy, Dec 4, 2026), never from this season,
+ *     mostly from the same level or lower and a few years old. A keyed prize winner must fall in the
+ *     level's prize range.
  *   Part 2: 20 questions, 2 points, on this year's reading list (approved practice questions):
  *     short stories 6 (one per story; Invitational and District use only the early-season stories),
  *     play 6 (plot 2, quotation 2, character 1, device 1), poet 8 on one or two printed poems.
@@ -18,9 +18,10 @@
  *   Whole test: no two questions share a correct answer; keys spread across A-E with no more than three
  *   of one letter in a row where the order allows; the key is the uniquely longest choice on at most
  *   about 1 question in 7. Released questions are never edited.
- *   Parts 1 and 3 each have their own source (Katy, Dec 3, 2026): UIL mix, Official only (released
- *   questions; Part 3 prints released poems with their questions as they were) or Practice only (approved
- *   practice questions). Part 2 is always this year's reading list, so always approved practice questions.
+ *   Part 3 has its own source (Katy, Dec 3, 2026): UIL mix, Official only (released poems printed with
+ *   their questions as they were) or Practice only (approved practice questions). Part 1 is always Official
+ *   only (Katy, Dec 4, 2026; tests saved earlier keep the Part 1 source they were built with). Part 2 is
+ *   always this year's reading list, so always approved practice questions.
  *
  *   Essay (optional, Katy, Dec 3, 2026): a released tie-breaking essay prompt from the same level (any level if
  *   none), from an earlier season, with its text and an essay box. Not scored. The essay is saved per test in
@@ -858,7 +859,7 @@
   root.addEventListener("submit", function (ev) {
     ev.preventDefault();
     var f = ev.target, lv = +f.querySelector("[name=level]:checked").value;
-    var src = { 1: f.querySelector("[name=p1]:checked").value, 3: f.querySelector("[name=p3]:checked").value };
+    var src = { 1: "official", 3: f.querySelector("[name=p3]:checked").value };
     var t = build(lv, src, !!f.querySelector("[name=essay]:checked")), all = load();
     all[t.id] = t;
     save(all);

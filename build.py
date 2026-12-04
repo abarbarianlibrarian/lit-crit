@@ -3853,11 +3853,9 @@ def testgen_page(db):
     levels = "".join(
         f'<label class="gen-pill"><input type="radio" name="level" value="{i}"{" checked" if i == default else ""}><span>{e(name)}</span></label>'
         for i, name in enumerate(TEST_LEVELS))
-    # Parts 1 and 3 each choose their source; Part 2 is always this year's reading list (practice questions).
+    # Part 1 is always released questions (Katy, Dec 4, 2026); Part 2 is always this year's reading list
+    # (practice questions); Part 3 chooses its source.
     mixes = {
-        "p1": (("uil", "UIL mix", "About half reprinted from released tests (more at Invitational, fewer at State), the rest new practice questions."),
-               ("official", "Official only", "All 30 from released tests."),
-               ("practice", "Practice only", "Only questions written for this site.")),
         "p3": (("uil", "UIL mix", "Mostly new practice poems, plus about one released poem, as UIL repeats them."),
                ("official", "Official only", "Released poems with their released questions."),
                ("practice", "Practice only", "Only poems and questions written for this site.")),
@@ -3880,7 +3878,7 @@ def testgen_page(db):
 <p class="gen-missing" data-gen-missing hidden>That test isn’t saved in this browser. Tests you build are kept in the browser you built them in, and in your account if you’re signed in.</p>
 <form class="gen-form">
   <fieldset><legend>Contest level</legend><div class="gen-pills">{levels}</div></fieldset>
-  <fieldset><legend>Part 1 questions</legend><div class="gen-mixes">{mix_html("p1")}</div></fieldset>
+  <fieldset><legend>Part 1 questions</legend><p class="gen-fixed">Always released UIL questions, reprinted exactly as they were printed.</p></fieldset>
   <fieldset><legend>Part 2 questions</legend><p class="gen-fixed">Always on this year’s reading list ({e(season)}), so these are practice questions written for this site.</p></fieldset>
   <fieldset><legend>Part 3 questions</legend><div class="gen-mixes">{mix_html("p3")}</div></fieldset>
   <fieldset><legend>Essay</legend><label class="gen-check"><input type="checkbox" name="essay" value="1"><span><b>Include a released essay prompt</b><small>The tie-breaking essay from a released test at this level, with its poem, and a box to write your essay in. It isn’t scored.</small></span></label></fieldset>
@@ -3889,8 +3887,8 @@ def testgen_page(db):
 </form>
 <section class="block gen-list" data-gen-list hidden><h2>Your tests</h2><ul class="plain"></ul></section>
 <details class="gen-how"><summary>How a test is put together</summary>
-<p>Choose where Part 1 and Part 3 questions come from: the UIL mix, released questions only, or practice questions only. Part 2 always covers this year’s reading list.</p>
-<p><b>Part 1</b> (30 questions, 1 point each): 16 literary terms, 6 literary history, 4 prizes and 4 authors and works. In the UIL mix, released questions are reprinted at about UIL’s rate (20 at Invitational, 15 at District and Region, 12 at State), mostly from the same level or lower. A prize question’s winner is always in the level’s prize years:</p>
+<p>Part 1 always uses released questions and Part 2 always covers this year’s reading list. Choose where Part 3 questions come from: the UIL mix, released questions only, or practice questions only.</p>
+<p><b>Part 1</b> (30 questions, 1 point each): 16 literary terms, 6 literary history, 4 prizes and 4 authors and works, all from released tests before this season, mostly from the same level or lower. A prize question’s winner is always in the level’s prize years:</p>
 <table class="rp gen-ranges"><thead><tr><th>Level</th><th>Pulitzer Fiction</th><th>Pulitzer Poetry</th><th>Pulitzer Drama</th></tr></thead><tbody>{ranges}</tbody></table>
 <p><b>Part 2</b> (20 questions, 2 points each) covers this year’s reading list ({e(season)}): 6 on the short stories (one per story), 6 on the play, and 8 on one or two printed poems by the poet. Invitational and District tests use only {early}.</p>
 <p><b>Part 3</b> (15 questions, 2 points each) has three unseen poems (four at State), mostly on devices, sound, form and meter, with at most two interpretation questions (“Official only” prints released poems with their questions as they were). This year’s poet isn’t in Part 3.</p>
