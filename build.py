@@ -1001,12 +1001,14 @@ def ext_link(url, label):
 
 
 def page(title, body, active=None, description="", path="", extra_head=""):
-    mode = ("home" if active == "home" else "test" if active in TEST_KEYS else "study" if active in STUDY_KEYS
-            else "ref" if active else "")
+    mode = ("home" if active == "home" else "coach" if active == "coach" else "test" if active in TEST_KEYS
+            else "study" if active in STUDY_KEYS else "ref" if active else "")
     nav = (f'<a class="navlink" href="{BASE}"{" aria-current=page" if mode == "home" else ""}>Home</a>'
            + nav_menu("ref", "Reference", "reference/", mode == "ref", NAV_MENUS.get("ref", ""))
            + nav_menu("study", "Study", "study/", mode == "study", NAV_MENUS.get("study", ""))
-           + nav_menu("test", "Test", "test/", mode == "test", NAV_MENUS.get("test", "")))
+           + nav_menu("test", "Test", "test/", mode == "test", NAV_MENUS.get("test", ""))
+           # Shown only to signed-in coach accounts (auth.js, coachLink); the Coach page checks again.
+           + f'<a class="navlink navlink-coach" href="{BASE}coach/" data-coach-link hidden{" aria-current=page" if mode == "coach" else ""}>Coach</a>')
     full_title = f"{title} · {SITE_TITLE}" if title != SITE_TITLE else SITE_TITLE
     desc = e(re.sub(r"\s+", " ", description).strip()[:300], quote=True)
     canon = f'<link rel="canonical" href="{SITE_URL}{path}">' if SITE_URL else ""
@@ -3562,6 +3564,7 @@ TEST_KEYS = {"tests", "test"}
 RESOLVER = None
 NAV_MENUS = {}          # filled by build_nav_menus once the data is loaded
 TESTGEN = {}            # filled by testgen_data (quiz_page)
+QBANK = {}              # the quick-quiz bank, filled by quiz_page (used by coach_data)
 
 # Contest dates shown on the Study page countdown. Update every school year.
 CONTEST_DATES = [
@@ -4282,6 +4285,8 @@ def quiz_page(db, rel):
     bank = quiz_bank(db, rel)
     global TESTGEN
     TESTGEN = testgen_data(db, rel, bank)
+    global QBANK
+    QBANK = bank
     npr = sum(1 for x in bank["q"] if x.get("pr"))
     lists = sorted(db["reading-lists"].values(), key=lambda r: r["year"], reverse=True)
     sets = sorted((g for g in db["tags"].values() if g["id"] in bank["sets"]), key=lambda g: sort_key(g["title"]))
@@ -4341,6 +4346,53 @@ def study_box(kind_label, quiz_param, rid, nq, card_slot):
     return f'<aside class="studybox"><p class="eyebrow-sm">Study this {kind_label}</p><div class="studybox-row">{card_slot}{quiz}</div></aside>'
 
 
+def coach_data(db):
+    """assets/data/coach.json, what the Coach page (assets/coach.js) needs to read students' saved progress:
+    areas: the weak-area names; q: {question id: [area index, correct letters]} for every quick-quiz question;
+    tests: {test slug: title}; essays: {essay prompt id: title}.
+    Areas: Part 1 by Category, Part 2 by section (novel or stories / play / poet), Part 3 by Subcategory."""
+    meta, subs = TESTGEN.get("m", {}), TESTGEN.get("subs", [])
+    p1 = {"T": "Part 1: Literary terms", "H": "Part 1: Literary history", "P": "Part 1: Prizes",
+          "A": "Part 1: Authors & works", "M": "Part 1: Myth, Bible & legend"}
+    p2 = {"N": "Part 2: Novel or stories", "Y": "Part 2: Play", "B": "Part 2: Poet"}
+    areas, ix, q = [], {}, {}
+
+    def area(name):
+        if name not in ix:
+            ix[name] = len(areas)
+            areas.append(name)
+        return ix[name]
+    for x in QBANK.get("q", []):
+        m = meta.get(x["i"]) or ["", -1, 0, "", "", 1]
+        if x["p"] == 1:
+            name = p1.get(m[0], "Part 1: Other")
+        elif x["p"] == 2:
+            name = p2.get(m[3], "Part 2: Other")
+        elif x["p"] == 3:
+            sub = subs[m[1]] if 0 <= m[1] < len(subs) else ""
+            name = "Part 3: " + (sub or "Other")
+        else:
+            continue
+        q[x["i"]] = [area(name), "".join(x["a"]) if isinstance(x["a"], list) else x["a"]]
+    data = {"areas": areas, "q": q,
+            "tests": {t["slug"]: t["title"] for t in db["tests"].values()},
+            "essays": {x["id"]: x["title"] for x in db["essays"].values()}}
+    (OUT / "assets" / "data" / "coach.json").write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+
+
+def coach_page(db):
+    """/coach/: the coach dashboard (assets/coach.js). Coaches see students who shared their progress with them
+    (the student types the coach's join code and the coach approves: supabase/coaches.sql)."""
+    coach_data(db)
+    body = f"""<section class="coach" data-coach data-map="{BASE}assets/data/coach.json?v={BUILD_ID}">
+<h1>Coach dashboard</h1>
+<p class="lede">See how your students are studying and where they need help.</p>
+<div data-coach-body><p class="muted">Loading…</p></div>
+</section>
+<script src="{BASE}assets/coach.js?v={BUILD_ID}" defer></script>"""
+    write("coach/index.html", page("Coach dashboard", body, "coach", "Coach dashboard: your students' tests, weak areas, flashcards and essays.", "coach/"))
+
+
 def account_page():
     """Sign in / create account / password reset, and the signed-in account summary (assets/account.js)."""
     def field(name, label, kind="text", auto=""):
@@ -4352,7 +4404,9 @@ def account_page():
     years = "".join(f'<option value="{y}">{y}</option>' for y in range(first, first + 4))
 
     def profile_fields(prefix):
-        return f"""<div class="acct-field"><span>I'm a</span>
+        return f"""<label class="acct-field"><span>Your name</span>
+    <input name="name" type="text" maxlength="80" autocomplete="name" required placeholder="First and last name"></label>
+  <div class="acct-field"><span>I'm a</span>
   <div class="acct-choices">
     <label><input type="radio" name="role" value="student"> Student</label>
     <label><input type="radio" name="role" value="coach"> Coach</label>
@@ -4385,7 +4439,7 @@ def account_page():
   {email}
   {field("password", "Password (at least 8 characters)", "password", "new-password")}
   {field("password2", "Password again", "password", "new-password")}
-  <fieldset class="acct-profile"><legend>About you <span class="muted">(optional; you can change this later)</span></legend>
+  <fieldset class="acct-profile"><legend>About you <span class="muted">(your name is needed; the rest is optional; you can change it later)</span></legend>
   {profile_fields("su")}
   </fieldset>
   <button type="submit" class="acct-btn">Create account</button>
@@ -4418,13 +4472,32 @@ def account_page():
   <button type="submit" class="acct-btn">Save profile</button>
   <p class="acct-msg" role="status"></p>
 </form>
+<section id="coaches" class="coaches" data-view-also="account" data-coaches hidden aria-labelledby="coaches-h">
+  <h2 id="coaches-h">Your coaches</h2>
+  <p class="coaches-note" data-coaches-noname hidden>Add your name under Your profile above before connecting to a coach, so they know who you are.</p>
+  <div data-coaches-list><p class="muted small">Loading…</p></div>
+  <form class="coaches-join" data-coaches-join novalidate>
+    <label for="coach-code">Connect to a coach with a code</label>
+    <div class="coaches-row"><input id="coach-code" name="code" autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="9" placeholder="e.g. 7KQ-4MX">
+    <button type="submit" class="acct-btn">Connect</button></div>
+    <p class="muted small">Your coach gives you the code. They'll see your work once they approve you.</p>
+    <p class="acct-msg" role="status"></p>
+  </form>
+  <details class="coaches-what"><summary>What a coach can see</summary>
+    <ul><li>Your practice test and timed mock scores, and the answers you chose</li>
+    <li>How often you get each kind of question right (your weak areas)</li>
+    <li>Your flashcard boxes and study streak</li><li>Your essays</li></ul>
+    <p class="muted small">Not your password and not your custom flashcard sets. Coaches can look but can't change anything. Remove a coach and they stop seeing your work at once.</p>
+  </details>
+</section>
 <div data-view-also="account" hidden>
   <p class="acct-alt"><a href="#" data-go="reset">Change password</a> · <button type="button" class="linkish" data-signout>Sign out</button></p>
   <p class="muted small">Signing out clears your progress from this browser; it stays saved in your account.</p>
 </div>
 </section>
 <script>window.LITCRIT_SCHOOLS = "{BASE}assets/data/schools.json?v={BUILD_ID}";</script>
-<script src="{BASE}assets/account.js?v={BUILD_ID}" defer></script>"""
+<script src="{BASE}assets/account.js?v={BUILD_ID}" defer></script>
+<script src="{BASE}assets/coaches.js?v={BUILD_ID}" defer></script>"""
     write("account/index.html", page("Your account", body, None, "Sign in to save your practice test progress.", "account/"))
 
 
@@ -4629,6 +4702,7 @@ def main():
     mock_page(db, rel)
     search_page()
     account_page()
+    coach_page(db)
     search_index(db)
     hover_previews(db, rel)
     sitemap(db)
