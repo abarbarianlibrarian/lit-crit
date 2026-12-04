@@ -148,8 +148,22 @@
       if (!p || !p.name) message($("#acct-profile"), "Please add your name, so coaches you share your progress with know who you are.");
     });
     // The "Your coaches" section (coaches.js) loads once the account is showing.
+    drawInsights();
     window.litcritAccountUser = user;
     try { window.dispatchEvent(new CustomEvent("litcrit-account", { detail: user })); } catch (e) {}
+  }
+
+  // "Your progress": the same insights a coach sees for this student (assets/insights.js), from this browser's
+  // copy of the account's progress (auth.js keeps it in step with the account).
+  function drawInsights() {
+    var box = $("[data-insights]"), I = window.litcritInsights;
+    if (!box || !I) return;
+    var out = box.querySelector("[data-coach-body]");
+    I.load(box.getAttribute("data-map")).then(function () {
+      var d = auth.progress();
+      out.innerHTML = I.html(d, null);
+      I.fill(out, d);
+    }).catch(function () { out.innerHTML = '<p class="muted">Couldn\u2019t load your progress. Reload the page to try again.</p>'; });
   }
 
   $("#acct-profile").addEventListener("submit", function (ev) {
