@@ -4389,6 +4389,7 @@ def coach_page(db):
 <p class="lede">See how your students are studying and where they need help.</p>
 <div data-coach-body><p class="muted">Loading…</p></div>
 </section>
+<script src="{BASE}assets/insights.js?v={BUILD_ID}" defer></script>
 <script src="{BASE}assets/coach.js?v={BUILD_ID}" defer></script>"""
     write("coach/index.html", page("Coach dashboard", body, "coach", "Coach dashboard: your students' tests, weak areas, flashcards and essays.", "coach/"))
 
@@ -4466,6 +4467,12 @@ def account_page():
   <p>Saved to your account: <span data-acct-count></span>. <span class="acct-status muted" data-acct-status></span></p>
   <p><a class="acct-btn" href="{BASE}tests/">Go to practice tests</a></p>
 </div>
+<section class="coach insights" data-view-also="account" data-insights hidden aria-labelledby="insights-h"
+  data-map="{BASE}assets/data/coach.json?v={BUILD_ID}">
+  <h2 id="insights-h" class="insights-title">Your progress</h2>
+  <p class="muted small">Your tests, weak areas, flashcards and essays. Coaches you share your progress with see the same page.</p>
+  <div data-coach-body><p class="muted">Loading…</p></div>
+</section>
 <form id="acct-profile" data-view-also="account" hidden novalidate>
   <h2>Your profile</h2>
   {profile_fields("pf")}
@@ -4496,6 +4503,7 @@ def account_page():
 </div>
 </section>
 <script>window.LITCRIT_SCHOOLS = "{BASE}assets/data/schools.json?v={BUILD_ID}";</script>
+<script src="{BASE}assets/insights.js?v={BUILD_ID}" defer></script>
 <script src="{BASE}assets/account.js?v={BUILD_ID}" defer></script>
 <script src="{BASE}assets/coaches.js?v={BUILD_ID}" defer></script>"""
     write("account/index.html", page("Your account", body, None, "Sign in to save your practice test progress.", "account/"))
