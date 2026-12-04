@@ -99,11 +99,13 @@
       year = /^\d{4}$/.test(String(v).trim()) ? parseInt(v, 10) : null;
     }
     var hit = form.school_other.checked ? null : matchSchool(form.school.value);
-    return { role: role, graduation_year: year, school_id: hit ? hit[0] : null,
+    var name = form.name.value.replace(/\s+/g, " ").trim().slice(0, 80) || null;
+    return { name: name, role: role, graduation_year: year, school_id: hit ? hit[0] : null,
              school: (hit ? schoolLabel(hit) : form.school.value.trim()).slice(0, 120) || null };
   }
   function fillProfile(form, p) {
     p = p || {};
+    form.name.value = p.name || "";
     form.querySelectorAll('[name="role"]').forEach(function (r) { r.checked = r.value === p.role; });
     var known = [].some.call(form.graduation_year.options, function (o) { return o.value === String(p.graduation_year); });
     form.graduation_year.value = p.graduation_year ? (known ? String(p.graduation_year) : "other") : "";
@@ -115,16 +117,16 @@
     });
     syncGrad(form);
   }
-  function emptyProfile(p) { return !p.role && !p.graduation_year && !p.school; }
+  function emptyProfile(p) { return !p.name && !p.role && !p.graduation_year && !p.school; }
   function saveProfile(user, p) {
     return auth.client().then(function (sb) {
-      return sb.from("profiles").upsert({ user_id: user.id, role: p.role, graduation_year: p.graduation_year,
+      return sb.from("profiles").upsert({ user_id: user.id, name: p.name, role: p.role, graduation_year: p.graduation_year,
         school: p.school, school_id: p.school_id, updated_at: new Date().toISOString() });
     }).then(function (r) { if (r.error) throw r.error; });
   }
   function loadProfile(user) {
     return auth.client().then(function (sb) {
-      return sb.from("profiles").select("role, graduation_year, school, school_id").eq("user_id", user.id).maybeSingle();
+      return sb.from("profiles").select("name, role, graduation_year, school, school_id").eq("user_id", user.id).maybeSingle();
     }).then(function (r) { return r.error ? null : r.data; }).catch(function () { return null; });
   }
 
@@ -143,6 +145,7 @@
     loadProfile(user).then(function (p) {
       fillProfile($("#acct-profile"), p);
       if (auth.setRole) auth.setRole(p && p.role);
+      if (!p || !p.name) message($("#acct-profile"), "Please add your name, so coaches you share your progress with know who you are.");
     });
     // The "Your coaches" section (coaches.js) loads once the account is showing.
     window.litcritAccountUser = user;
@@ -156,10 +159,12 @@
     var bad = checkSchool(form);
     if (bad) return message(form, bad);
     var p = readProfile(form);
+    if (!p.name) { form.name.focus(); return message(form, "Please add your name."); }
     message(form, ""); busy(form, true);
     saveProfile(me, p).then(function () {
       message(form, "Profile saved.", true);
       if (auth.setRole) auth.setRole(p.role);
+      try { window.dispatchEvent(new CustomEvent("litcrit-profile", { detail: p })); } catch (e) {}
     })
       .catch(function (e) { message(form, friendly(e)); })
       .then(function () { busy(form, false); syncGrad(form); });
@@ -195,6 +200,7 @@
     if (form.password.value !== form.password2.value) return message(form, "The two passwords don't match.");
     var badSchool = checkSchool(form);
     if (badSchool) return message(form, badSchool);
+    if (!form.name.value.trim()) { form.name.focus(); return message(form, "Please add your name."); }
     busy(form, true);
     auth.client().then(function (sb) {
       return sb.auth.signUp({

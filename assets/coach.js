@@ -3,9 +3,9 @@
  *
  * Data: the database function coach_dashboard (supabase/coaches.sql) returns the coach's join code, the students
  * connected or waiting for approval (with each connected student's saved progress, the same `data` auth.js
- * syncs, minus custom flashcard sets) and unanswered invites. assets/data/coach.json (coach_data in build.py)
+ * syncs, minus custom flashcard sets). assets/data/coach.json (coach_data in build.py)
  * maps question IDs to weak areas and correct answers, and test slugs to titles.
- * Invites are sent by the Edge Function coach-invite (supabase/functions/coach-invite), which emails the student.
+ * Students connect by typing the coach's join code on their Account page; the coach approves them here.
  *
  * Views: the team list, and one student's page (#student=<id>). Coaches only read; nothing here changes a
  * student's progress. Student text (emails, essays) is always shown as text, never as HTML.
@@ -14,7 +14,7 @@
   var root = document.querySelector("[data-coach]");
   if (!root) return;
   var body = root.querySelector("[data-coach-body]");
-  var auth = window.litcritAuth, cfg = window.LITCRIT_AUTH || {}, BASE = window.SITE_BASE || "/";
+  var auth = window.litcritAuth, BASE = window.SITE_BASE || "/";
   var MAP = null, DASH = null;
 
   function esc(s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
@@ -28,6 +28,7 @@
     var d = Math.floor((Date.now() - Date.parse(iso)) / 864e5);
     return d <= 0 ? "Today" : d === 1 ? "Yesterday" : d < 7 ? d + " days ago" : date(iso);
   }
+  function nameOf(s) { return s.name || s.email; }
   function rpc(fn, args) {
     return auth.client().then(function (sb) { return sb.rpc(fn, args || {}); }).then(function (r) {
       if (r.error) throw r.error;
@@ -150,14 +151,15 @@
     html += '<section aria-labelledby="coach-roster-h"><div class="coach-head"><h2 id="coach-roster-h">Your students · ' + active.length + "</h2>" +
       (active.length ? '<span class="muted small">Click a student to see their tests, weak areas, flashcards and essays.</span>' : "") + "</div>";
     if (!active.length) {
-      html += '<p class="coach-empty">No students yet. Give students your join code below, or invite them by email.</p>';
+      html += '<p class="coach-empty">No students yet. Give students your join code below.</p>';
     } else {
       html += '<div class="coach-scroll"><table class="coach-table"><thead><tr><th scope="col">Student</th><th scope="col">Class of</th>' +
         '<th scope="col">Last active</th><th scope="col">Tests scored</th><th scope="col">Best timed mock</th><th scope="col">Weakest area</th>' +
         '<th scope="col">Streak</th><th scope="col">Cards mastered</th><th scope="col">Essays</th></tr></thead><tbody>' +
         sums.map(function (r) {
           var x = r.x;
-          return "<tr><td><a href=\"#student=" + esc(r.s.id) + '">' + esc(r.s.email) + "</a></td><td>" + esc(r.s.grad || "—") + "</td><td>" +
+          return "<tr><td><a href=\"#student=" + esc(r.s.id) + '">' + esc(nameOf(r.s)) + "</a>" +
+            (r.s.name ? '<span class="coach-email">' + esc(r.s.email) + "</span>" : "") + "</td><td>" + esc(r.s.grad || "—") + "</td><td>" +
             esc(ago(x.active)) + "</td><td>" + (x.tests ? x.tests + " · avg " + x.avg + "%" : "—") + "</td><td>" +
             (x.best ? x.best.score + " / " + x.best.total : "—") + "</td><td>" + (x.weak ? esc(x.weak.name) : "—") + "</td><td>" +
             (x.streak.n ? x.streak.n + (x.streak.n === 1 ? " day" : " days") : "—") + "</td><td>" + x.mastered + "</td><td>" + x.essays + "</td></tr>";
@@ -172,24 +174,16 @@
       '<p class="muted small">Students type this on their Account page, under Your coaches. Each one waits for your OK before you can see their work. A new code stops the old one; students already connected stay.</p>' +
       '<div class="coach-sub"><h3>Waiting for your OK</h3>' +
       (waiting.length ? '<ul class="coach-list">' + waiting.map(function (s) {
-        return '<li><span>' + esc(s.email) + ' <span class="muted">· ' + (s.grad ? "class of " + esc(s.grad) + " · " : "") + "asked " + esc(date(s.since)) +
+        return '<li><span>' + (s.name ? "<strong>" + esc(s.name) + "</strong> " : "") + esc(s.email) + ' <span class="muted">· ' + (s.grad ? "class of " + esc(s.grad) + " · " : "") + "asked " + esc(date(s.since)) +
           '</span></span><span class="coach-row"><button type="button" class="acct-btn coach-btn" data-approve="' + esc(s.id) + '">Approve</button>' +
-          '<button type="button" class="acct-btn sync-alt" data-decline="' + esc(s.id) + '" data-email="' + esc(s.email) + '">Decline</button></span></li>';
-      }).join("") + "</ul>" : '<p class="muted small">Nobody is waiting.</p>') + "</div></section>";
+          '<button type="button" class="acct-btn sync-alt" data-decline="' + esc(s.id) + '" data-email="' + esc(nameOf(s)) + '">Decline</button></span></li>';
+      }).join("") + "</ul>" : '<p class="muted small">Nobody is waiting.</p>') + "</div></section>" +
+      '<section class="coach-panel" aria-labelledby="coach-how-h"><h2 id="coach-how-h">How students connect</h2>' +
+      '<ol class="coach-steps"><li>Give students your join code.</li><li>Each student signs in, adds their name under Your profile, and types the code under Your coaches on their Account page.</li>' +
+      '<li>They show up under Waiting for your OK. Approve them, and their work appears in your list.</li></ol>' +
+      '<p class="muted small">Students without an account make one first (Sign in, then Create an account). Their progress is saved to the account from then on.</p></section>';
 
-    var inv = DASH.invites || [];
-    html += '<section class="coach-panel" aria-labelledby="coach-inv-h"><h2 id="coach-inv-h">Invite by email</h2>' +
-      '<form class="coach-invite" data-invite novalidate><label for="coach-inv-email">Student’s email</label>' +
-      '<div class="coach-row"><input type="email" id="coach-inv-email" name="email" placeholder="name@example.org" autocomplete="off" required>' +
-      '<button type="submit" class="acct-btn coach-btn">Send invite</button></div><p class="acct-msg" role="status"></p></form>' +
-      '<p class="muted small">We email the student a link to accept or decline. If they don’t have an account yet, they make one with that email, and the invite is waiting. Invites expire after 14 days.</p>' +
-      '<div class="coach-sub"><h3>Invites not answered yet</h3>' +
-      (inv.length ? '<ul class="coach-list">' + inv.map(function (i) {
-        return '<li><span>' + esc(i.email) + ' <span class="muted">· ' + (i.sent ? "emailed " + esc(date(i.sent)) : "not sent yet") + "</span></span>" +
-          '<span class="coach-row"><button type="button" class="linkish" data-resend="' + esc(i.id) + '">' + (i.sent ? "Resend" : "Send") + "</button>" +
-          '<button type="button" class="linkish" data-cancel="' + esc(i.id) + '">Cancel</button></span></li>';
-      }).join("") + "</ul>" : '<p class="muted small">None.</p>') + "</div></section></div>";
-
+    html += "</div>";
     html += '<p class="muted small coach-foot">Coaches can look but not change anything. A student can stop sharing with you at any time on their Account page, and you can remove a student from their page.</p>';
     body.innerHTML = html;
   }
@@ -204,8 +198,8 @@
     var answered = ar.reduce(function (s, a) { return s + a.n; }, 0), right = ar.reduce(function (s, a) { return s + a.right; }, 0);
     var mocks = ts.filter(function (t) { return t.kind === "Timed mock"; });
     var html = '<p class="crumbs"><a href="#">Coach dashboard</a></p>' +
-      '<h2 class="coach-name">' + esc(st.email) + "</h2>" +
-      '<p class="muted">' + [st.grad ? "Class of " + esc(st.grad) : "", st.school ? esc(st.school) : "", "sharing since " + esc(date(st.since)),
+      '<h2 class="coach-name">' + esc(nameOf(st)) + "</h2>" +
+      '<p class="muted">' + [st.name ? esc(st.email) : "", st.grad ? "Class of " + esc(st.grad) : "", st.school ? esc(st.school) : "", "sharing since " + esc(date(st.since)),
         "last active " + esc(ago(st.updated)).toLowerCase()].filter(Boolean).join(" · ") + "</p>";
     html += '<section class="coach-tiles" aria-label="Summary">' +
       tile("Tests scored", x.tests + (x.avg != null ? " <small>avg " + x.avg + "%</small>" : "")) +
@@ -258,7 +252,7 @@
       }).join("") : '<p class="muted">No essays yet.</p>') + "</section></div>";
 
     html += '<div class="coach-end"><span class="muted small">You can see this student’s work but can’t change it.</span>' +
-      '<button type="button" class="acct-btn sync-alt" data-decline="' + esc(st.id) + '" data-email="' + esc(st.email) + '">Remove student</button></div>';
+      '<button type="button" class="acct-btn sync-alt" data-decline="' + esc(st.id) + '" data-email="' + esc(nameOf(st)) + '">Remove student</button></div>';
     body.innerHTML = html;
     // Essays: the student's text only, as paragraphs (never their HTML).
     body.querySelectorAll("[data-essay]").forEach(function (el) {
@@ -306,42 +300,11 @@
     else if (b.hasAttribute("data-decline")) {
       if (!window.confirm("Remove " + b.getAttribute("data-email") + "? You'll no longer see their work. They can connect again with your code.")) return;
       job = rpc("coach_remove", { p_student: b.getAttribute("data-decline") }).then(function () { if (location.hash) history.replaceState(null, "", location.pathname); });
-    } else if (b.hasAttribute("data-cancel")) job = rpc("coach_cancel_invite", { p_invite: b.getAttribute("data-cancel") });
-    else if (b.hasAttribute("data-resend")) job = invite({ id: b.getAttribute("data-resend") });
+    }
     if (!job) return;
     b.disabled = true;
     job.then(load).catch(function (e) { b.disabled = false; window.alert((e && e.message && !/^[a-z_]+$/.test(e.message)) ? e.message : "Something went wrong. Please try again."); });
   });
-  body.addEventListener("submit", function (ev) {
-    var f = ev.target.closest("[data-invite]");
-    if (!f) return;
-    ev.preventDefault();
-    var msg = f.querySelector(".acct-msg"), btn = f.querySelector("button"), email = f.email.value.trim();
-    function say(t, ok) { msg.textContent = t; msg.className = "acct-msg" + (ok ? " ok" : " err"); }
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) return say("Type the student’s email address.");
-    btn.disabled = true; say("Sending…", true);
-    invite({ email: email }).then(function () { return load(); }).then(function () {
-      var m2 = body.querySelector("[data-invite] .acct-msg");
-      if (m2) { m2.textContent = "Invite emailed to " + email + "."; m2.className = "acct-msg ok"; }
-    }).catch(function (e) { btn.disabled = false; say((e && e.message) || "Couldn’t send the invite."); });
-  });
-  function invite(payload) {
-    return auth.client().then(function (sb) { return sb.auth.getSession(); }).then(function (r) {
-      var s = r && r.data && r.data.session;
-      if (!s) throw new Error("Please sign in again.");
-      return fetch(cfg.url + "/functions/v1/coach-invite", {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "Authorization": "Bearer " + s.access_token, "apikey": cfg.key },
-        body: JSON.stringify(payload)
-      });
-    }).then(function (res) {
-      return res.json().catch(function () { return {}; }).then(function (j) {
-        if (!res.ok) throw new Error(j.error || "Couldn’t send the invite.");
-        return j;
-      });
-    });
-  }
-
   (window.litcritReady || Promise.resolve()).then(function () {
     if (!auth || !auth.enabled) { body.innerHTML = "<p>Accounts aren’t switched on.</p>"; return; }
     if (!window.litcritUser) {

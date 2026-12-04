@@ -45,7 +45,7 @@ create table if not exists public.app_config (key text primary key, value text n
 alter table public.app_config enable row level security;
 revoke all on public.app_config from anon, authenticated;
 
--- Profiles: student or coach, graduation year (students), school (school_id = Schools Master record
+-- Profiles: name, student or coach, graduation year (students), school (school_id = Schools Master record
 -- in the Master Tab Room base, empty for a school typed in by hand).
 create table if not exists public.profiles (
   user_id uuid primary key references auth.users (id) on delete cascade,
@@ -56,6 +56,8 @@ create table if not exists public.profiles (
   updated_at timestamptz not null default now(),
   constraint coach_has_no_grad_year check (role is distinct from 'coach' or graduation_year is null)
 );
+-- Name (Dec 4, 2026): required on Create account and Your profile; shown to the student's coaches.
+alter table public.profiles add column if not exists name text check (char_length(name) between 1 and 80);
 alter table public.profiles enable row level security;
 drop policy if exists "read own profile" on public.profiles;
 create policy "read own profile" on public.profiles for select to authenticated using ((select auth.uid()) = user_id);

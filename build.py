@@ -4382,7 +4382,7 @@ def coach_data(db):
 
 def coach_page(db):
     """/coach/: the coach dashboard (assets/coach.js). Coaches see students who shared their progress with them
-    (join code + approval, or an emailed invite: supabase/coaches.sql, supabase/functions/coach-invite)."""
+    (the student types the coach's join code and the coach approves: supabase/coaches.sql)."""
     coach_data(db)
     body = f"""<section class="coach" data-coach data-map="{BASE}assets/data/coach.json?v={BUILD_ID}">
 <h1>Coach dashboard</h1>
@@ -4404,7 +4404,9 @@ def account_page():
     years = "".join(f'<option value="{y}">{y}</option>' for y in range(first, first + 4))
 
     def profile_fields(prefix):
-        return f"""<div class="acct-field"><span>I'm a</span>
+        return f"""<label class="acct-field"><span>Your name</span>
+    <input name="name" type="text" maxlength="80" autocomplete="name" required placeholder="First and last name"></label>
+  <div class="acct-field"><span>I'm a</span>
   <div class="acct-choices">
     <label><input type="radio" name="role" value="student"> Student</label>
     <label><input type="radio" name="role" value="coach"> Coach</label>
@@ -4437,7 +4439,7 @@ def account_page():
   {email}
   {field("password", "Password (at least 8 characters)", "password", "new-password")}
   {field("password2", "Password again", "password", "new-password")}
-  <fieldset class="acct-profile"><legend>About you <span class="muted">(optional; you can change this later)</span></legend>
+  <fieldset class="acct-profile"><legend>About you <span class="muted">(your name is needed; the rest is optional; you can change it later)</span></legend>
   {profile_fields("su")}
   </fieldset>
   <button type="submit" class="acct-btn">Create account</button>
@@ -4472,7 +4474,7 @@ def account_page():
 </form>
 <section id="coaches" class="coaches" data-view-also="account" data-coaches hidden aria-labelledby="coaches-h">
   <h2 id="coaches-h">Your coaches</h2>
-  <div data-coaches-invites></div>
+  <p class="coaches-note" data-coaches-noname hidden>Add your name under Your profile above before connecting to a coach, so they know who you are.</p>
   <div data-coaches-list><p class="muted small">Loading…</p></div>
   <form class="coaches-join" data-coaches-join novalidate>
     <label for="coach-code">Connect to a coach with a code</label>

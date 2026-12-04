@@ -1762,8 +1762,6 @@ html.pt-measure .pt-doc { display: block; position: absolute; left: -10000px; to
 .coach-sub { border-top: 1px solid var(--rule); padding-top: 12px; }
 .coach-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .coach-list li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 12px; font-size: 15px; overflow-wrap: anywhere; }
-.coach-invite label { display: block; font: 500 14px/1.3 var(--sans); margin-bottom: 6px; }
-.coach-invite input { flex: 1 1 220px; font: 400 15px/1.2 var(--sans); border: 1px solid var(--rule); border-radius: 8px; padding: 11px 12px; background: var(--paper); color: var(--ink); }
 .coach-foot { border-top: 1px solid var(--rule); padding-top: 12px; margin: 0; }
 .coach-chart { display: flex; align-items: flex-end; gap: 8px; height: 190px; padding: 0 4px; border-bottom: 1px solid var(--rule); }
 .coach-bar { flex: 1 1 0; max-width: 56px; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; height: 100%; font: 500 12px/1 var(--sans); color: var(--ink-2); }
@@ -1796,8 +1794,6 @@ html.pt-measure .pt-doc { display: block; position: absolute; left: -10000px; to
 .coach-end { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 10px; border-top: 1px solid var(--rule); padding-top: 14px; }
 .coaches { font-family: var(--sans); border: 1px solid var(--rule); border-radius: 10px; padding: 16px 18px; margin: 18px 0; display: flex; flex-direction: column; gap: 12px; scroll-margin-top: 16px; }
 .coaches h2 { margin: 0; }
-.coaches-invite { background: var(--coach-soft); border: 1px solid var(--rule); border-radius: 10px; padding: 12px 14px; }
-.coaches-invite p { margin: 0 0 8px; }
 .coaches-row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .coaches-sub { font: 600 15px/1.3 var(--sans); margin: 0 0 6px; }
 .coaches-list { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 6px; }
@@ -1809,3 +1805,6 @@ html.pt-measure .pt-doc { display: block; position: absolute; left: -10000px; to
 .coaches-what summary { cursor: pointer; font: 500 14.5px/1.4 var(--sans); }
 .coaches-what ul { margin: 8px 0; padding-left: 20px; }
 .coaches-note { background: var(--coach-soft); border-radius: 8px; padding: 10px 14px; font: 400 15px/1.5 var(--sans); }
+.coach-email { display: block; font-size: 13px; color: var(--ink-3); }
+.coach-steps { margin: 0; padding-left: 20px; font-size: 15px; line-height: 1.55; }
+.coach-steps li { margin-bottom: 6px; }
