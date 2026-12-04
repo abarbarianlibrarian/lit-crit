@@ -140,7 +140,13 @@
     $("[data-acct-email]").textContent = user.email;
     $("[data-acct-count]").textContent = counts();
     show("account");
-    loadProfile(user).then(function (p) { fillProfile($("#acct-profile"), p); });
+    loadProfile(user).then(function (p) {
+      fillProfile($("#acct-profile"), p);
+      if (auth.setRole) auth.setRole(p && p.role);
+    });
+    // The "Your coaches" section (coaches.js) loads once the account is showing.
+    window.litcritAccountUser = user;
+    try { window.dispatchEvent(new CustomEvent("litcrit-account", { detail: user })); } catch (e) {}
   }
 
   $("#acct-profile").addEventListener("submit", function (ev) {
@@ -151,7 +157,10 @@
     if (bad) return message(form, bad);
     var p = readProfile(form);
     message(form, ""); busy(form, true);
-    saveProfile(me, p).then(function () { message(form, "Profile saved.", true); })
+    saveProfile(me, p).then(function () {
+      message(form, "Profile saved.", true);
+      if (auth.setRole) auth.setRole(p.role);
+    })
       .catch(function (e) { message(form, friendly(e)); })
       .then(function () { busy(form, false); syncGrad(form); });
   });

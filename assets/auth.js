@@ -263,6 +263,25 @@
     } else a.href = BASE + "account/";
   }
 
+  // ---- the Coach menu link: shown to coach accounts only. The role is kept in this browser
+  // ({uid, role} in litcrit-role-v1) so most pages don't need to ask; the Account page refreshes it.
+  var ROLE = "litcrit-role-v1";
+  function coachLink(role) {
+    var a = document.querySelector("[data-coach-link]");
+    if (a) a.hidden = role !== "coach";
+  }
+  function setRole(u, role) {
+    if (u) put(ROLE, JSON.stringify({ uid: u.id, role: role || null })); else drop(ROLE);
+    onDom(function () { coachLink(u ? role : null); });
+  }
+  function checkRole(u) {
+    if (!u) return setRole(null);
+    var r = json(ROLE);
+    if (r.uid === u.id) return onDom(function () { coachLink(r.role); });
+    client().then(function (sb) { return sb.from("profiles").select("role").eq("user_id", u.id).maybeSingle(); })
+      .then(function (res) { if (!res.error) setRole(u, res.data && res.data.role); }).catch(function () {});
+  }
+
   // ---- start
   var user = enabled ? storedUser() : null;
   window.litcritUser = user;
@@ -281,18 +300,23 @@
   }
   window.litcritReady = ready;
   function onDom(fn) { if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", fn); else fn(); }
-  onDom(function () { drawHeader(user); ready.then(function () { drawHeader(window.litcritUser); }); });
+  onDom(function () {
+    drawHeader(user);
+    if (user) { var r0 = json(ROLE); if (r0.uid === user.id) coachLink(r0.role); }
+    ready.then(function () { drawHeader(window.litcritUser); if (enabled) checkRole(window.litcritUser); });
+  });
 
   // ---- used by the Account page (account.js)
   window.litcritAuth = {
     enabled: enabled,
     client: client,
-    signedIn: function (u) { window.litcritUser = u; return pull(u.id).then(function () { drawHeader(u); }); },
+    signedIn: function (u) { window.litcritUser = u; return pull(u.id).then(function () { drawHeader(u); checkRole(u); }); },
+    setRole: function (role) { if (window.litcritUser) setRole(window.litcritUser, role); },
     signOut: function () {
       var done = pushTimer ? push() : (pushing || Promise.resolve());
       return done.then(client).then(function (sb) { return sb.auth.signOut(); }).catch(function () {}).then(function () {
         Object.keys(KEYS).forEach(function (k) { drop(KEYS[k]); });
-        drop(META); drop(SESSION);
+        drop(META); drop(SESSION); drop(ROLE); coachLink(null);
         window.litcritUser = null;
         drawHeader(null);
       });
