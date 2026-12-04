@@ -736,7 +736,11 @@
         glossOf.set(row, (glossOf.get(row) ? glossOf.get(row) + "; " : "") + (b.getAttribute("data-note") || ""));
         b.replaceWith(document.createTextNode("*"));
       });
-      if (glossOf.size) { var fl = poem.querySelector(".fnotes"); if (fl) fl.remove(); }
+      if (glossOf.size) {
+        // the marked notes now sit beside their lines; general notes (on the title or the whole poem) stay below
+        var fl = poem.querySelector(".fnotes"), marks = poem.querySelectorAll(".pt").length ? [].reduce.call(poem.querySelectorAll(".pt"), function (n, p) { return n + (p.textContent.match(/\*/g) || []).length; }, 0) : 0;
+        if (fl) { [].slice.call(fl.children, 0, marks).forEach(function (li) { li.remove(); }); if (!fl.children.length) fl.remove(); }
+      }
       else if (glossRows.length && stars === glossRows.length) {
         var g = 0;
         starred.forEach(function (r) {
