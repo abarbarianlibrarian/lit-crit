@@ -1568,72 +1568,148 @@ a.mc-stop { text-decoration: none; }
 .gen-back { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
 .gen-print { display: inline-flex; gap: 8px; }
 
-/* Printed generated tests (testgen.js printDoc): the released UIL test format, as in the practice-test PDF
-   builder (letter pages, 0.8" side margins, Times 11 pt, two columns, A) choices, "Items x-y refer to"). */
+/* Printed generated tests (testgen.js printDoc, printTest; Dec 4, 2026): the released UIL test layout,
+   point for point as the practice-test PDF builder draws it (claude/practice-test-tools/build.py; the Style
+   Guide's "Print format", measured from the released 2021 District test). All sizes are in points, as in
+   build.py: page 612 x 792, left margin 57.6, columns 242 wide with a 27 gutter, item frames from 61 pt below
+   the top edge to 42 pt above the bottom. Fonts are build.py's: Liberation Serif (Times New Roman widths),
+   TeX Gyre Pagella (in place of Calisto MT) and Carlito (Calibri widths), in assets/fonts (see its README).
+   These rules apply whenever .pt-doc is shown, so testgen.js can lay the test out off screen (html.pt-measure)
+   to fit Part 1's first page and the poem indents before it opens the print dialog (html.pt-printing). */
+@font-face { font-family: "LC Print Serif"; src: url("fonts/lcprint-serif-regular.woff2") format("woff2"); font-display: block; }
+@font-face { font-family: "LC Print Serif"; src: url("fonts/lcprint-serif-bold.woff2") format("woff2"); font-weight: bold; font-display: block; }
+@font-face { font-family: "LC Print Serif"; src: url("fonts/lcprint-serif-italic.woff2") format("woff2"); font-style: italic; font-display: block; }
+@font-face { font-family: "LC Print Serif"; src: url("fonts/lcprint-serif-bolditalic.woff2") format("woff2"); font-weight: bold; font-style: italic; font-display: block; }
+@font-face { font-family: "LC Print Display"; src: url("fonts/lcprint-display-regular.woff2") format("woff2"); font-display: block; }
+@font-face { font-family: "LC Print Display"; src: url("fonts/lcprint-display-bold.woff2") format("woff2"); font-weight: bold; font-display: block; }
+@font-face { font-family: "LC Print Display"; src: url("fonts/lcprint-display-italic.woff2") format("woff2"); font-style: italic; font-display: block; }
+@font-face { font-family: "LC Print Display"; src: url("fonts/lcprint-display-bolditalic.woff2") format("woff2"); font-weight: bold; font-style: italic; font-display: block; }
+@font-face { font-family: "LC Print Cover"; src: url("fonts/lcprint-cover-regular.woff2") format("woff2"); font-display: block; }
+@font-face { font-family: "LC Print Cover"; src: url("fonts/lcprint-cover-bold.woff2") format("woff2"); font-weight: bold; font-display: block; }
+@font-face { font-family: "LC Print Cover"; src: url("fonts/lcprint-cover-italic.woff2") format("woff2"); font-style: italic; font-display: block; }
+@font-face { font-family: "LC Print Symbol"; src: url("fonts/lcprint-symbol.woff2") format("woff2"); font-display: block; }
+
 .pt-doc { display: none; }
+html.pt-measure .pt-doc { display: block; position: absolute; left: -10000px; top: 0; width: 511pt; visibility: hidden; }
 @media print {
   html.pt-printing body > :not(.pt-doc) { display: none !important; }
-  html.pt-printing body { background: #fff; margin: 0; }
+  html.pt-printing body { background: #fff; margin: 0; padding: 0; }
   html.pt-printing .pt-doc { display: block; }
-  @page { size: letter; margin: 0.85in 0.8in 0.8in;
-    @top-center { font: bold 11pt "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif; }
-    @bottom-left { font: 9.5pt "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif; font-variant: small-caps; }
-    @bottom-right { font: 9.5pt "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif; } }
-  .pt-doc { color: #000; font: 11pt/1.15 "Times New Roman", Times, "Liberation Serif", serif; }
-  .pt-doc a { color: inherit; text-decoration: none; }
-  .pt-doc p { margin: 0; }
-  .pt-newpage { break-before: page; }
-  .pt-cover { height: 9.2in; display: flex; flex-direction: column; align-items: center; text-align: center; font-family: Calibri, Carlito, Arial, sans-serif; break-after: page; }
-  .pt-cover .pt-brand { margin-top: 1.1in; font-size: 12pt; letter-spacing: .04em; }
-  .pt-cover h1 { margin: 10pt 0 0; font: bold 48pt/1.1 Calibri, Carlito, Arial, sans-serif; }
-  .pt-cover .pt-level { margin-top: 8pt; font-size: 24pt; }
-  .pt-boxes { display: flex; justify-content: center; gap: 0.45in; margin-top: 0.9in; }
-  .pt-box { width: 1.5in; height: 2.45in; display: flex; flex-direction: column; background: #eee; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .pt-box div { flex: 1; display: flex; align-items: center; justify-content: center; padding: 8pt; font-size: 14pt; line-height: 1.2; }
-  .pt-box p { height: 0.64in; display: flex; align-items: center; justify-content: center; padding: 4pt; background: #000; color: #fff; font-size: 8pt; }
-  .pt-cover .pt-warn { margin-top: auto; font-size: 14pt; }
-  .pt-cover .pt-note { margin-top: 0.6in; font-size: 9pt; font-style: italic; }
-  .pt-title { margin: 0; text-align: center; font: bold 14pt/1.25 "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif; }
-  .pt-sub { text-align: center; font: bold 14pt/1.25 "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif; margin-bottom: 12pt !important; }
-  .pt-parthead { display: flex; justify-content: space-between; gap: 12pt; margin: 0 0 8pt; }
-  .pt-rl { margin: 0 0 8pt; font: bold 11pt/1.3 "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif; }
-  .pt-cols { column-count: 2; column-gap: 0.375in; }
-  .pt-item { break-inside: avoid; margin: 0 0 9.5pt; }
-  .pt-stem { padding-left: 0.2in; text-indent: -0.2in; line-height: 12.6pt; margin-bottom: 5.8pt !important; }
-  .pt-n { display: inline-block; width: 0.2in; text-indent: 0; }
-  .pt-ch { list-style: none; margin: 0; padding: 0 0 0 0.38in; }
-  .pt-ch li { line-height: 14.4pt; padding-left: 0.25in; text-indent: -0.25in; }
-  .pt-ch li span { display: inline-block; width: 0.25in; text-indent: 0; }
-  .pt-rule { border: 0; border-top: 2.5pt solid #000; margin: 2pt 0 8pt; break-after: avoid; }
-  .pt-keep { break-inside: avoid; break-after: avoid; }
-  .pt-refer { font-weight: bold; padding-left: 0.2in; }
-  .pt-ptitle { font-weight: bold; text-align: center; margin: 8pt 0 !important; }
-  .pt-p3 { padding-left: 0.2in; margin-bottom: 6pt !important; }
-  .pt-p3 .pt-right { display: block; text-align: right; }
-  .pt-next { margin-top: 10pt !important; }
-  .pt-doc .poem { max-width: none; margin: 0 0 10pt 0.25in; padding: 0; background: none; border: 0; border-radius: 0; font-size: 11pt; line-height: 12.6pt; break-inside: auto; }
-  .pt-doc .poem .pl { gap: 4pt; break-inside: avoid; }
-  .pt-doc .poem .pt { padding-left: calc(12pt + var(--i, 0) * 0.3em); text-indent: -12pt; }
-  .pt-doc .poem .ln { min-width: 0.22in; color: #000; font: 8pt/12.6pt "Times New Roman", Times, serif; }
-  .pt-doc .poem .pg { height: 6pt; }
-  .pt-doc .poem .pgl .pt { font-size: 8pt; color: #000; }
-  .pt-doc .poem .fn { color: #000; font-weight: normal; padding: 0; }
-  .pt-doc .poem .fnotes { border-top: 0; margin-top: 4pt; padding-top: 0; font: 8pt/1.3 "Times New Roman", Times, serif; color: #000; }
-  .pt-doc .poem .fnotes b { color: #000; }
-  .pt-essay h2 { margin: 0 0 20pt; text-align: center; font: bold 11pt/1.3 "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif; text-transform: none; letter-spacing: 0; color: #000; }
-  .pt-essay p { line-height: 12.8pt; margin-bottom: 3pt !important; }
-  .pt-essay hr { border: 0; border-top: 0.6pt solid #777; margin: 6pt 0 14pt; }
-  .pt-prompt { margin-bottom: 22pt; line-height: 12.8pt; }
-  .pt-essay .passage { margin: 0; padding: 0; border: 0; }
-  .pt-essay .passage-title { margin: 0 0 4pt; text-align: center; font: bold 11pt/1.3 "Times New Roman", Times, serif; color: #000; }
-  .pt-essay .passage-by { margin: 0 0 12pt !important; text-align: center; font: 11pt/1.3 "Times New Roman", Times, serif; color: #000; }
-  .pt-essay .poem { margin: 0 auto; width: fit-content; max-width: 5.5in; }
-  .pt-keybanner { text-align: center; font: bold 9pt "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif; margin-bottom: 14pt !important; }
-  .pt-keybanner b { font-size: 16pt; }
-  .pt-keygrid { display: grid; grid-template-columns: 1.3in 1.3in 1fr; gap: 0.3in; margin-top: 14pt; break-inside: avoid; }
-  .pt-keycol { margin: 0; padding-left: 0.4in; font-size: 12pt; line-height: 17pt; }
-  .pt-keynotes p { margin-bottom: 12pt !important; font-size: 10.5pt; line-height: 1.3; }
 }
+.pt-doc { color: #000; font: 11pt/12.6pt "LC Print Serif", "Liberation Serif", "Times New Roman", Times, serif;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact; text-align: left; }
+.pt-doc *, .pt-doc *::before, .pt-doc *::after { box-sizing: border-box; }
+.pt-doc :where(p, ol, ul, li, h1, h2, h3) { margin: 0; padding: 0; }  /* low specificity: the rules below win */
+.pt-doc a { color: inherit; text-decoration: none; }
+.pt-doc b { font-weight: bold; }
+.pt-newpage { break-before: page; }
+.pt-doc.pt-test { padding-left: 4pt; }
+.pt-doc.pt-test .pt-svgpage { margin-left: -4pt; }
+
+/* Cover and key: whole pages drawn at build.py's coordinates (page margins 0) */
+.pt-svgpage { display: block; width: 612pt; height: 791pt; overflow: hidden; break-after: page; }
+.pt-svgpage svg { display: block; width: 612pt; height: 792pt; }
+.pt-svgpage .c { font-family: "LC Print Cover", Carlito, Calibri, sans-serif; }
+.pt-svgpage .d { font-family: "LC Print Display", "TeX Gyre Pagella", "Palatino Linotype", Palatino, serif; }
+.pt-svgpage .s { font-family: "LC Print Serif", "Liberation Serif", "Times New Roman", serif; }
+.pt-svgpage .y { font-family: "LC Print Symbol", "DejaVu Sans", sans-serif; }
+.pt-svgpage text { white-space: pre; }
+.pt-svgpage .fo { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; text-align: center;
+  font-family: "LC Print Cover", Carlito, Calibri, sans-serif; }
+.pt-svgpage .fo-band { color: #fff; font-size: 8pt; line-height: 10pt; }
+.pt-svgpage .fo-title { color: #000; font-size: 15pt; line-height: 18pt; }
+
+/* First test page (named page ptfirst: no running header): the two title lines, the Part 1 heading, then the
+   first page's two columns, which testgen.js fills to build.py's frame height (636 pt) */
+.pt-first { page: ptfirst; }
+.pt-firsthead { position: relative; height: 74pt; }  /* 40 pt page margin + 74 = items start 114 pt down */
+.pt-title { position: absolute; left: 0; right: 14.2pt;  /* centered on the page, x 306 */ text-align: center; font: bold 14pt/16pt "LC Print Display", "TeX Gyre Pagella", "Palatino Linotype", Palatino, serif; }
+.pt-title.t1 { top: 6.2pt; }
+.pt-title.t2 { top: 22.7pt; }
+.pt-firsthead .pt-parthead { position: absolute; left: 0; right: 0; top: 44pt; }
+.pt-parthead { display: flex; justify-content: space-between; font: bold 11pt/13pt "LC Print Serif", "Liberation Serif", "Times New Roman", serif; }
+.pt-parthead b:first-child { flex: 0 0 68%; }
+.pt-parthead b:last-child { flex: 0 0 32%; text-align: right; }
+
+/* Two columns, filled one after the other as build.py's frames are */
+.pt-cols { column-count: 2; column-gap: 27pt; column-fill: auto; }
+.pt-item { break-inside: avoid; padding-bottom: 9.5pt; }
+.pt-stem { padding-left: 14.4pt; line-height: 12.6pt; margin-bottom: 5.8pt !important; hyphens: auto; -webkit-hyphens: auto; }
+.pt-n { display: inline-block; width: 30pt; margin-left: -30pt; text-align: right; white-space: pre; }
+.pt-ch { list-style: none; }
+.pt-ch li { line-height: 14.4pt; padding-left: 27.4pt; text-indent: -13pt; }
+
+/* Part 2: a new page; its heading band (65 pt, as build.py's 62-pt band plus its 6-pt gap, less the 3 pt it
+   rises into the top margin), the stair-stepped "Items x-y are associated with" lines, a thick rule before
+   each later work's block */
+.pt-p2head { height: 65pt; }
+.pt-p2head .pt-parthead b:first-child { flex: 0 0 60%; padding-left: 9pt; }
+.pt-p2head .pt-parthead b:last-child { flex: 0 0 40%; padding-right: 4pt; }
+.pt-p2head .pt-parthead { padding-bottom: 2pt; }
+.pt-rl p { font: bold 11pt/14pt "LC Print Display", "TeX Gyre Pagella", "Palatino Linotype", Palatino, serif; }
+.pt-rule { border: 0; border-top: 2.5pt solid #000; height: 0; margin: 2pt 0 8pt; break-after: avoid; }
+.pt-rule.r0 { margin: 0 0 8pt; }
+.pt-rule.r3 { margin: 4pt 0 6pt; }
+.pt-keep, .pt-chunk { break-inside: avoid; }
+.pt-refer { font-weight: bold; line-height: 13pt; padding-left: 14.4pt; margin-top: 2pt !important; }
+.pt-ptitle { font-weight: bold; line-height: 13pt; text-align: center; margin: 8pt 0 !important; }
+.pt-p3 { font-weight: bold; line-height: 13pt; margin-bottom: 2pt !important; }
+.pt-p3 span { display: block; padding-left: 14.4pt; }
+.pt-p3 span + span { padding-left: 0; text-align: right; }
+.pt-next { line-height: 12.8pt; hyphens: auto; -webkit-hyphens: auto; }
+
+/* Poems in the columns: 11 pt on 12.6, a hanging indent of 12 for wrapped lines, 8-pt line numbers
+   right-aligned at the column's right edge on a line's last row; indented up to 0.5" (testgen.js sets it) */
+.pt-doc .poem { max-width: none; margin: 0 0 10pt 0; padding: 0; background: none; border: 0; border-radius: 0;
+  font-size: 11pt; line-height: 12.6pt; font-family: inherit; }
+.pt-doc .poem .pl { display: flex; align-items: flex-end; gap: 0; break-inside: avoid; }
+.pt-doc .poem .pt { flex: 1; min-width: 0; padding-left: calc(12pt + var(--i, 0) * 5.5pt); text-indent: -12pt; white-space: pre-wrap; }
+.pt-doc .poem .pc .pt { text-indent: 0; }
+.pt-doc .poem.prose .pt { padding-left: calc(var(--i, 0) * 5.5pt); text-indent: 0; }
+.pt-doc .poem .ln { flex: none; width: 14pt; min-width: 0; text-align: right; color: #000;
+  font: 8pt/12.6pt "LC Print Serif", "Liberation Serif", "Times New Roman", serif; }
+.pt-doc .poem .pg { display: block; height: 6pt; }
+.pt-doc .poem .pgl .pt { font-size: 8pt; color: #000; text-indent: 0; padding-left: 12pt; }
+.pt-doc .poem .plb .pt { font-style: italic; }
+.pt-doc .poem .fn { font: inherit; color: #000; background: none; border: 0; padding: 0; margin: 0; }
+.pt-doc .poem .fnotes { list-style: none; border-top: 0; margin: 4pt 0 0; padding: 0; font: 8pt/9.5pt "LC Print Serif", "Liberation Serif", "Times New Roman", serif; color: #000; }
+.pt-doc .poem .fnotes li::before { content: "* "; }
+.pt-doc .poem .fnotes b { color: #000; font-weight: normal; }
+
+/* Essay page: build.py's full-width frame */
+.pt-essay h2 { margin: 0 0 20pt !important; text-align: center; font: bold 11pt/13pt "LC Print Display", "TeX Gyre Pagella", "Palatino Linotype", Palatino, serif;
+  text-transform: none; letter-spacing: 0; color: #000; }
+.pt-essay p { line-height: 12.8pt; hyphens: auto; -webkit-hyphens: auto; }
+.pt-essay .pt-nw { margin-bottom: 3pt !important; }
+.pt-essay hr { border: 0; border-top: 0.6pt solid #777; height: 0; margin: 6pt 0 14pt; }
+.pt-prompt { margin-bottom: 22pt; line-height: 12.8pt; }
+.pt-essay .passage { margin: 0; padding: 0; border: 0; background: none; }
+.pt-essay .passage + .passage { margin-top: 22pt; }
+.pt-essay .passage-label, .pt-essay .passage-by { display: none; }
+.pt-essay .passage-title { margin: 0 0 12pt; text-align: center; font: bold 11pt/13pt "LC Print Serif", "Liberation Serif", "Times New Roman", serif; color: #000; }
+/* the essay poem: a centered block, numbers in a 30-pt column to its right, glosses (8 pt) beside them */
+.pt-essay .poem { margin: 0; }
+.pt-essay .poem .pt { flex: none; }
+.pt-essay .poem .ln { width: 30pt; }
+.pt-essay .poem .pt-eg { flex: none; width: 120pt; padding-left: 6pt; align-self: flex-start; font: 8pt/9.5pt "LC Print Serif", "Liberation Serif", "Times New Roman", serif; }
+.pt-essay .pt-ecols { display: flex; }
+.pt-essay .pt-ecols > div { flex: 0 0 50%; }
+.pt-essay .pt-ecols .poem .ln { width: 22pt; }
+.pt-essay .pt-eglist { margin-top: 10pt !important; text-align: center; font: 8pt/9.5pt "LC Print Serif", "Liberation Serif", "Times New Roman", serif; }
+
+/* Judges' notes (named page ptnotes: 40/72/50 pt margins, no header or footer), as build.py lays them out */
+.pt-notes { page: ptnotes; }
+.pt-notes p { line-height: 12.7pt; hyphens: auto; -webkit-hyphens: auto; }
+.pt-notes .pt-nh { margin: 0 0 6pt; font: bold 11pt/14pt "LC Print Display", "TeX Gyre Pagella", "Palatino Linotype", Palatino, serif; text-transform: none; letter-spacing: 0; color: #000; }
+.pt-notes .pt-nh + p { margin-bottom: 7pt !important; }
+.pt-notes .pt-crit { list-style: none; margin: 4pt 0 0; padding-left: 72pt; line-height: 12.7pt; }
+.pt-notes .pt-crit li { margin-bottom: 4pt; }
+.pt-notes hr { border: 0; border-top: 0.6pt solid #777; height: 0; margin: 6pt 0 14pt; }
+.pt-notes .pt-cn { font-weight: bold; text-align: center; margin-bottom: 10pt !important; }
+.pt-notes .pt-cn + p { margin-bottom: 8pt !important; }
+.pt-notes .pt-concepts { list-style: none; columns: 1; margin: 0 0 10pt; padding-left: 108pt; line-height: 12.7pt; }
+.pt-notes .pt-concepts + p, .pt-notes .pt-concepts ~ p { margin-bottom: 8pt !important; }
+.pt-notes .pt-src { margin-top: 6pt !important; font-size: 9pt; font-style: italic; }
 /* Judges' notes: folded under a built test's essay, and printed after its key */
 .gen-notes-box { margin-top: 20px; font-family: var(--sans); font-size: 15px; line-height: 1.55; }
 .gen-notes-box summary { cursor: pointer; font-weight: 500; color: var(--study); }
@@ -1644,13 +1720,3 @@ a.mc-stop { text-decoration: none; }
 .gen-notes-box .pt-concepts { columns: 2; list-style: none; }
 .gen-notes-box .pt-src { font-size: 13px; color: var(--ink-2); }
 .gen-notes-box hr { border: 0; border-top: 1px solid var(--rule); }
-@media print {
-  .pt-notes p { line-height: 12.7pt; margin-bottom: 8pt !important; text-align: left; }
-  .pt-notes .pt-nh { margin: 0 0 6pt; font: bold 11pt/1.3 "Palatino Linotype", "Book Antiqua", Palatino, Georgia, serif; text-transform: none; letter-spacing: 0; color: #000; }
-  .pt-notes .pt-crit { list-style: none; margin: 0 0 8pt; padding-left: 1in; }
-  .pt-notes .pt-crit li { margin-bottom: 4pt; }
-  .pt-notes hr { border: 0; border-top: 0.6pt solid #777; margin: 6pt 0 14pt; }
-  .pt-notes .pt-cn { font-weight: bold; text-align: center; margin-bottom: 10pt !important; }
-  .pt-notes .pt-concepts { list-style: none; columns: 2; column-gap: 0.3in; margin: 0 0 10pt; padding-left: 1.5in; line-height: 12.7pt; }
-  .pt-notes .pt-src { margin-top: 14pt !important; font-size: 9pt; font-style: italic; }
-}
