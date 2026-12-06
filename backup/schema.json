@@ -4929,6 +4929,75 @@
      "id": "fldAsx6tVA38uGcGy",
      "name": "Layout",
      "description": "Verse: lines as typed. Prose (UIL lines): prose kept with UIL's printed line breaks, numbered. Prose (paragraphs): flowing prose, no line numbers. Blank = Verse."
+    },
+    {
+     "type": "multilineText",
+     "id": "flduYzm3z3etBESeN",
+     "name": "Footnotes",
+     "description": "One note per line, in the order of the * markers in Text: \"word: gloss\" (e.g. \"bark: ship\"). Put a * right after each glossed word in Text. Notes beyond the markers are general notes (on the title or whole poem), e.g. \"Thanatopsis: means 'a consideration of death'\". The site shows each * as a tappable note and lists all notes under the poem; practice-test PDFs print them under the poem."
+    },
+    {
+     "type": "lastModifiedTime",
+     "options": {
+      "isValid": true,
+      "referencedFieldIds": [
+       "fldJLtOZ8fZi1FEGB",
+       "flduYzm3z3etBESeN",
+       "fld3g02pBAmsQRoDG",
+       "fldo5D7AI9X0Fahsv",
+       "fldAsx6tVA38uGcGy"
+      ],
+      "result": {
+       "type": "dateTime",
+       "options": {
+        "dateFormat": {
+         "name": "local",
+         "format": "l"
+        },
+        "timeFormat": {
+         "name": "12hour",
+         "format": "h:mma"
+        },
+        "timeZone": "client"
+       }
+      }
+     },
+     "id": "fldKw7OPF5vVlypIw",
+     "name": "Text Last Modified",
+     "description": "When Text, Footnotes, Line Numbering, Line Start or Layout last changed. Lets cleanup scripts see whether a record was edited since a backup."
+    },
+    {
+     "type": "formula",
+     "options": {
+      "isValid": true,
+      "formula": "LEN({fldJLtOZ8fZi1FEGB}) & \"/\" & LEN({flduYzm3z3etBESeN})",
+      "referencedFieldIds": [
+       "fldJLtOZ8fZi1FEGB",
+       "flduYzm3z3etBESeN"
+      ],
+      "result": {
+       "type": "singleLineText"
+      }
+     },
+     "id": "fldJdCeHiAN9XqimT",
+     "name": "Text Length",
+     "description": "Characters in Text / Footnotes. Lets cleanup checks confirm a write without reading the whole text."
+    },
+    {
+     "type": "multipleLookupValues",
+     "options": {
+      "isValid": true,
+      "recordLinkFieldId": "fld2W4ywICtx1aslc",
+      "fieldIdInLinkedTable": "fldjtSXbgCCM5IrnK",
+      "result": {
+       "type": "multipleAttachments",
+       "options": {
+        "isReversed": false
+       }
+      }
+     },
+     "id": "fldgky4IAI1lbjklk",
+     "name": "Test PDF"
     }
    ],
    "views": [
@@ -5966,6 +6035,35 @@
      },
      "id": "fldCfOiCC8g5F1ohu",
      "name": "Passage Flag"
+    },
+    {
+     "type": "formula",
+     "options": {
+      "isValid": true,
+      "formula": "RECORD_ID()",
+      "referencedFieldIds": [],
+      "result": {
+       "type": "singleLineText"
+      }
+     },
+     "id": "fldqhuJr1k7xDa4rf",
+     "name": "recordID"
+    },
+    {
+     "type": "multipleLookupValues",
+     "options": {
+      "isValid": true,
+      "recordLinkFieldId": "fldilaCNMHb6EYsJn",
+      "fieldIdInLinkedTable": "fldrAusUboqaweaYG",
+      "result": {
+       "type": "multipleAttachments",
+       "options": {
+        "isReversed": false
+       }
+      }
+     },
+     "id": "fldjtSXbgCCM5IrnK",
+     "name": "Test PDF"
     }
    ],
    "views": [
@@ -6240,6 +6338,12 @@
      },
      "id": "fld51bwq2H8BR2STU",
      "name": "Poem or Passage"
+    },
+    {
+     "type": "multilineText",
+     "id": "fldloTfqA4Ve6TzQl",
+     "name": "Judges' Notes",
+     "description": "UIL's Critical Notes for judges on this prompt, from the Scoring Guide (filled Dec 3, 2026 from the guide's text). Format: first line \"Critical Notes on <title>\"; then the \"Literary concepts that MIGHT be used...\" sentence; then the concepts, one per line, each starting \"- \"; then the discussion paragraphs, separated by blank lines. Used by the site's test generator (printed key and the essay's folded notes)."
     }
    ],
    "views": [

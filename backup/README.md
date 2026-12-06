@@ -1,6 +1,6 @@
 # Airtable backup
 
-Last backup: 2026-11-29 17:13 UTC
+Last backup: 2026-12-06 17:29 UTC
 
 Each table is saved as `.json` (complete, for restoring) and `.csv` (open in any spreadsheet).
 Images are in `images/`. Earlier versions of every file are in this repository's history.
@@ -16,7 +16,7 @@ Members and Requests are not backed up. Attached files other than portraits and 
 | historical-periods | 30 | |
 | reading-resources | 139 | |
 | reading-lists | 17 | |
-| poems-and-passages | 824 | |
+| poems-and-passages | 724 | |
 | questions | 8,213 | |
 | tests | 86 | |
 | essay-prompts | 85 | |
