@@ -1,6 +1,6 @@
 # Airtable backup
 
-Last backup: 2026-12-14 00:09 UTC
+Last backup: 2026-12-20 14:51 UTC
 
 Each table is saved as `.json` (complete, for restoring) and `.csv` (open in any spreadsheet).
 Images are in `images/`. Earlier versions of every file are in this repository's history.
